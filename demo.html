@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Démo en direct — Agent de prise de rendez-vous | EuphorIA</title>
+    <meta name="description" content="Testez en direct un agent EuphorIA de prise de rendez-vous : chaque étape du traitement s'illumine au moment où elle est franchie."/>
+    <link rel="canonical" href="https://www.euphor-ia.be/demo.html"/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:locale" content="fr_BE"/>
+    <meta property="og:site_name" content="EuphorIA"/>
+    <meta property="og:title" content="Démo en direct — Agent de prise de rendez-vous | EuphorIA"/>
+    <meta property="og:description" content="Remplissez le formulaire et regardez chaque étape de l'agent s'illuminer, jusqu'à l'e-mail de confirmation."/>
+    <meta property="og:url" content="https://www.euphor-ia.be/demo.html"/>
+    <meta property="og:image" content="https://www.euphor-ia.be/images/og-image.png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/demo.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body>
+<div class="wrap">
+    <div class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <a class="back" href="index.html">← Retour au site</a>
+    </div>
+
+    <section class="intro">
+        <div class="eyebrow">Démo en direct</div>
+        <h1>Voyez votre agent de prise de rendez-vous travailler en temps réel</h1>
+        <p>Remplissez le formulaire comme le ferait un de vos clients. Chaque étape s'illumine au moment où l'agent la franchit, jusqu'à l'e-mail qui arrive dans votre boîte.</p>
+        <div class="actions">
+            <button class="btn" id="open-form" type="button">📅 Tester la prise de rendez-vous</button>
+            <label class="demo-toggle" id="demo-toggle">
+                <strong>Mode démo</strong>
+                <input type="checkbox" id="sim-available" checked/>
+                Créneau disponible
+            </label>
+        </div>
+    </section>
+
+    <!-- Schéma du workflow -->
+    <div class="card flow-card">
+        <div class="flow-scroll">
+            <svg class="flow" viewBox="0 30 1100 400" role="img" aria-label="Schéma des étapes de l'agent de prise de rendez-vous">
+                <defs>
+                    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+                        <feGaussianBlur stdDeviation="5" result="b"/>
+                        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                    </filter>
+                </defs>
+
+                <!-- Liens -->
+                <path class="edge" id="e-form-prep" d="M140 105 H250"/>
+                <path class="edge" id="e-prep-check" d="M340 105 H372 V205 H112 V305 H140"/>
+                <path class="edge" id="e-check-analyse" d="M230 305 H330"/>
+                <path class="edge" id="e-analyse-if" d="M420 305 H530"/>
+                <path class="edge" id="e-if-event" d="M620 290 C 680 290, 670 105, 740 105"/>
+                <path class="edge" id="e-event-confirm" d="M830 105 H930"/>
+                <path class="edge" id="e-if-alt" d="M620 320 C 720 320, 830 305, 930 305"/>
+                <text class="edge-label" id="l-true" x="676" y="250">oui</text>
+                <text class="edge-label" id="l-false" x="634" y="342">non</text>
+
+                <!-- 1. Formulaire -->
+                <g class="node" id="n-form" data-color="teal" transform="translate(50,60)">
+                    <rect class="node-box" width="90" height="90" rx="20"/>
+                    <g class="node-icon" transform="translate(45,45)">
+                        <rect class="s" x="-12" y="-14" width="24" height="30" rx="4"/>
+                        <rect class="s" x="-6" y="-19" width="12" height="8" rx="2"/>
+                        <path class="s" d="M-6 -1 H6 M-6 6 H3"/>
+                    </g>
+                    <circle class="port" cx="90" cy="45" r="5"/>
+                    <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">Formulaire de</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">prise de RDV</text>
+                </g>
+
+                <!-- 2. Préparer les données -->
+                <g class="node" id="n-prep" data-color="orange" transform="translate(250,60)">
+                    <rect class="node-box" width="90" height="90" rx="20"/>
+                    <g class="node-icon" transform="translate(45,45)"><text class="glyph" y="10" text-anchor="middle">{ }</text></g>
+                    <circle class="port" cx="0" cy="45" r="5"/><circle class="port" cx="90" cy="45" r="5"/>
+                    <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">Préparer</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">les données</text>
+                </g>
+
+                <!-- 3. Vérifier disponibilité -->
+                <g class="node" id="n-check" data-color="blue" transform="translate(140,260)">
+                    <rect class="node-box" width="90" height="90" rx="20"/>
+                    <g class="node-icon" transform="translate(45,45)">
+                        <rect class="s" x="-15" y="-13" width="30" height="28" rx="4"/>
+                        <path class="s" d="M-15 -5 H15 M-8 -17 V-10 M8 -17 V-10"/>
+                        <path class="s" d="M-5 6 l3.5 3.5 l7 -7"/>
+                    </g>
+                    <circle class="port" cx="0" cy="45" r="5"/><circle class="port" cx="90" cy="45" r="5"/>
+                    <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">Vérifier</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">disponibilité</text>
+                </g>
+
+                <!-- 4. Analyser résultat -->
+                <g class="node" id="n-analyse" data-color="orange" transform="translate(330,260)">
+                    <rect class="node-box" width="90" height="90" rx="20"/>
+                    <g class="node-icon" transform="translate(45,45)"><text class="glyph" y="10" text-anchor="middle">{ }</text></g>
+                    <circle class="port" cx="0" cy="45" r="5"/><circle class="port" cx="90" cy="45" r="5"/>
+                    <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">Analyser</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">le résultat</text>
+                </g>
+
+                <!-- 5. Créneau disponible ? -->
+                <g class="node" id="n-if" data-color="green" transform="translate(530,260)">
+                    <rect class="node-box" width="90" height="90" rx="20"/>
+                    <g class="node-icon" transform="translate(45,45)">
+                        <path class="s" d="M-15 0 H-5 C2 0 2 -11 10 -11 H15 M-5 0 C2 0 2 11 10 11 H15"/>
+                        <path class="s" d="M11 -15 l4 4 l-4 4 M11 7 l4 4 l-4 4"/>
+                    </g>
+                    <circle class="port" cx="0" cy="45" r="5"/><circle class="port" cx="90" cy="30" r="5"/><circle class="port" cx="90" cy="60" r="5"/>
+                    <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">Créneau</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">disponible ?</text>
+                </g>
+
+                <!-- 6. Créer l'événement -->
+                <g class="node" id="n-event" data-color="blue" transform="translate(740,60)">
+                    <rect class="node-box" width="90" height="90" rx="20"/>
+                    <g class="node-icon" transform="translate(45,45)">
+                        <rect class="s" x="-15" y="-13" width="30" height="28" rx="4"/>
+                        <path class="s" d="M-15 -5 H15 M-8 -17 V-10 M8 -17 V-10"/>
+                        <path class="s" d="M0 1 V11 M-5 6 H5"/>
+                    </g>
+                    <circle class="port" cx="0" cy="45" r="5"/><circle class="port" cx="90" cy="45" r="5"/>
+                    <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">Créer l'événement</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">dans l'agenda</text>
+                </g>
+
+                <!-- 7. E-mail de confirmation -->
+                <g class="node" id="n-confirm" data-color="rose" transform="translate(930,60)">
+                    <rect class="node-box" width="90" height="90" rx="20"/>
+                    <g class="node-icon" transform="translate(45,45)">
+                        <rect class="s" x="-16" y="-11" width="32" height="23" rx="3"/>
+                        <path class="s" d="M-15 -9 L0 3 L15 -9"/>
+                    </g>
+                    <circle class="port" cx="0" cy="45" r="5"/>
+                    <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">E-mail de</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">confirmation</text>
+                </g>
+
+                <!-- 8. E-mail créneaux alternatifs -->
+                <g class="node" id="n-alt" data-color="rose" transform="translate(930,260)">
+                    <rect class="node-box" width="90" height="90" rx="20"/>
+                    <g class="node-icon" transform="translate(45,45)">
+                        <rect class="s" x="-16" y="-11" width="32" height="23" rx="3"/>
+                        <path class="s" d="M-15 -9 L0 3 L15 -9"/>
+                    </g>
+                    <circle class="port" cx="0" cy="45" r="5"/>
+                    <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">E-mail créneaux</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">alternatifs</text>
+                </g>
+            </svg>
+        </div>
+        <p class="hint">← Faites glisser le schéma pour tout voir →</p>
+    </div>
+
+    <div class="bottom">
+        <div class="card panel">
+            <h2><span class="live-dot" id="live-dot"></span> Journal de l'agent</h2>
+            <ol class="log" id="log" aria-live="polite">
+                <li class="empty">En attente d'une demande de rendez-vous…</li>
+            </ol>
+        </div>
+        <div class="card panel result" id="result">
+            <div class="result-icon" id="result-icon">📩</div>
+            <h3 id="result-title">Prêt pour le test</h3>
+            <p id="result-text">Cliquez sur « Tester la prise de rendez-vous » pour lancer l'agent.</p>
+            <p class="note" id="result-note" hidden></p>
+        </div>
+    </div>
+</div>
+
+<!-- Formulaire -->
+<div class="overlay" id="overlay" aria-hidden="true">
+    <div class="card modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button class="close" id="close-form" type="button" aria-label="Fermer">×</button>
+        <h2 id="modal-title">Demande de rendez-vous</h2>
+        <p class="lead">Mettez-vous à la place d'un client de l'agence. Vous recevrez l'e-mail de test à l'adresse indiquée.</p>
+        <form id="rdv-demo-form" novalidate>
+            <div class="field">
+                <label for="f-nom">Nom et prénom</label>
+                <input id="f-nom" name="nom" type="text" autocomplete="name" required/>
+            </div>
+            <div class="field">
+                <label for="f-email">E-mail (pour recevoir le test)</label>
+                <input id="f-email" name="email" type="email" autocomplete="email" required/>
+            </div>
+            <div class="field">
+                <label for="f-type">Objet du rendez-vous</label>
+                <select id="f-type" name="type">
+                    <option value="Visite d'un bien">Visite d'un bien</option>
+                    <option value="Estimation de mon bien">Estimation de mon bien</option>
+                    <option value="Rendez-vous à l'agence">Rendez-vous à l'agence</option>
+                </select>
+            </div>
+            <div class="row">
+                <div class="field">
+                    <label for="f-date">Date souhaitée</label>
+                    <input id="f-date" name="date" type="date" required/>
+                </div>
+                <div class="field">
+                    <label for="f-heure">Heure</label>
+                    <select id="f-heure" name="heure" required></select>
+                </div>
+            </div>
+            <div class="hp" aria-hidden="true">
+                <label for="f-site">Ne pas remplir</label>
+                <input id="f-site" name="site" type="text" tabindex="-1" autocomplete="off"/>
+            </div>
+            <label class="consent">
+                <input type="checkbox" id="f-consent" required/>
+                <span>J'accepte que mes données servent uniquement à m'envoyer cet e-mail de test. Elles ne sont pas réutilisées. <a href="confidentialite.html" target="_blank">Politique de confidentialité</a></span>
+            </label>
+            <button class="btn" type="submit">Envoyer ma demande</button>
+        </form>
+    </div>
+</div>
+
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+        <nav class="footer-legal-links" aria-label="Informations légales">
+            <a href="mentions-legales.html">Mentions légales</a>
+            <a href="confidentialite.html">Confidentialité (RGPD)</a>
+            <a href="cookies.html">Cookies</a>
+            <a href="conditions-generales.html">Conditions générales</a>
+        </nav>
+    </div>
+</footer>
+<script src="js/demo.js" defer></script>
+</body>
+</html>

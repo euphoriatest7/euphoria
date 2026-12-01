@@ -1,0 +1,163 @@
+/* ==========================================================
+   EuphorIA — styles des pages légales et des ajouts RGPD
+   Les pages légales reprennent le fond et la couleur de texte
+   définis dans style.css (aucune couleur de fond imposée ici).
+   ========================================================== */
+
+/* Emplacements à compléter : bien visibles pour ne rien oublier.
+   Supprimez les balises <mark class="a-completer"> une fois remplies. */
+mark.a-completer {
+    background: #fde68a;
+    color: #78350f;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 0.92em;
+}
+
+/* Mention RGPD sous le formulaire de contact */
+.form-privacy {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    opacity: 0.85;
+    margin: 4px 0 12px;
+}
+.form-privacy a {
+    color: #93c5fd;
+    text-decoration: underline;
+}
+
+/* Bas de page : ligne légale */
+.footer-legal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 22px;
+    font-size: 0.85rem;
+}
+.footer-legal-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+}
+.footer-legal-links a {
+    color: inherit;
+    opacity: 0.85;
+    text-decoration: none;
+}
+.footer-legal-links a:hover,
+.footer-legal-links a[aria-current="page"] {
+    opacity: 1;
+    text-decoration: underline;
+}
+
+/* ----- Pages légales : même fond que le site ----- */
+.legal-page {
+    background: transparent;   /* laisse apparaître le fond de style.css */
+    color: inherit;
+    padding: 120px 20px 70px;
+    min-height: 70vh;
+}
+.legal-card {
+    max-width: 860px;
+    margin: 0 auto;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(147, 197, 253, 0.18);
+    border-radius: 16px;
+    padding: 48px 56px;
+    color: inherit;
+    font-family: "Inter", system-ui, sans-serif;
+    line-height: 1.7;
+}
+.legal-card h1 {
+    color: inherit;
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0 0 6px;
+}
+.legal-card .legal-updated {
+    opacity: 0.7;
+    font-size: 0.9rem;
+    margin: 0 0 28px;
+}
+.legal-card h2 {
+    text-align: left;
+    color: #93c5fd;
+    font-size: 1.25rem;
+    margin: 36px 0 10px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(147, 197, 253, 0.18);
+}
+.legal-card h3 {
+    color: inherit;
+    font-size: 1.05rem;
+    margin: 22px 0 6px;
+}
+.legal-card p,
+.legal-card li {
+    color: inherit;
+    opacity: 0.92;
+}
+.legal-card ul {
+    padding-left: 22px;
+}
+.legal-card a {
+    color: #93c5fd;
+    text-decoration: underline;
+}
+.legal-card .legal-intro {
+    background: rgba(59, 130, 246, 0.10);
+    border-left: 4px solid #3b82f6;
+    padding: 14px 18px;
+    border-radius: 8px;
+}
+.legal-card .legal-toc {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(147, 197, 253, 0.18);
+    border-radius: 10px;
+    padding: 14px 22px;
+    margin: 20px 0 10px;
+}
+.legal-card .legal-toc ol {
+    margin: 6px 0 0;
+    padding-left: 20px;
+}
+.legal-table-wrap {
+    overflow-x: auto;
+}
+.legal-card table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+    margin: 12px 0;
+    color: inherit;
+}
+.legal-card th,
+.legal-card td {
+    border: 1px solid rgba(147, 197, 253, 0.18);
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: top;
+}
+.legal-card th {
+    background: rgba(147, 197, 253, 0.10);
+    color: inherit;
+}
+.legal-back {
+    display: inline-block;
+    margin-top: 36px;
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .legal-page {
+        padding: 100px 12px 50px;
+    }
+    .legal-card {
+        padding: 28px 22px;
+    }
+    .legal-card h1 {
+        font-size: 1.6rem;
+    }
+}
