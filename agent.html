@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Agent | EuphorIA</title>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
+        <section class="welcome agent-head">
+            <span class="tile-icon agent-icon" id="agent-icon" aria-hidden="true">🤖</span>
+            <div>
+                <p class="eyebrow">Espace client · Agent</p>
+                <h1 id="agent-nom">Agent</h1>
+                <p class="lead" id="agent-intro"></p>
+            </div>
+        </section>
+
+        <p class="apercu-note" id="apercu-note" hidden></p>
+
+        <div class="agent-actions">
+            <button class="btn" id="btn-test" type="button">▶ Test</button>
+            <span class="agent-status" id="agent-status">Prêt</span>
+        </div>
+
+        <section class="card panel">
+            <h2>Étapes de l'agent</h2>
+            <ol class="pipeline" id="pipeline"></ol>
+        </section>
+
+        <section class="card panel">
+            <div class="panel-head">
+                <h2>Journal de l'agent</h2>
+                <button class="btn-small" id="btn-clear" type="button">Effacer</button>
+            </div>
+            <ol class="journal" id="journal" aria-live="polite">
+                <li class="muted">Cliquez sur « Test » pour lancer l'agent.</li>
+            </ol>
+            <p class="resultat" id="resultat" hidden></p>
+        </section>
+    </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+        <nav class="footer-legal-links" aria-label="Informations légales">
+            <a href="mentions-legales.html">Mentions légales</a>
+            <a href="confidentialite.html">Confidentialité (RGPD)</a>
+            <a href="cookies.html">Cookies</a>
+            <a href="conditions-generales.html">Conditions générales</a>
+        </nav>
+    </div>
+</footer>
+<script type="module" src="js/agent.js"></script>
+</body>
+</html>

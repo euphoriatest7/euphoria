@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Admin — Comptes | EuphorIA</title>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
+        <section class="welcome">
+            <p class="eyebrow">Espace admin</p>
+            <h1>Agences et accès</h1>
+            <p class="lead">Ajoutez l'adresse de connexion d'une agence (compte Google) pour lui ouvrir l'espace client.</p>
+        </section>
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — les modifications ne sont pas enregistrées.</p>
+
+        <section class="card panel">
+            <h2>Ajouter ou modifier un accès</h2>
+            <form id="form-compte" class="form-grid" autocomplete="off">
+                <label>Adresse e-mail
+                    <input name="email" type="email" required placeholder="contact@agence.be"/>
+                </label>
+                <label>Nom de l'agence
+                    <input name="agence" type="text" required maxlength="80" placeholder="Agence Exemple"/>
+                </label>
+                <label>Rôle
+                    <select name="role">
+                        <option value="agence">Agence</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </label>
+                <button class="btn" type="submit">Enregistrer</button>
+            </form>
+            <p class="hint">Si l'adresse existe déjà, son agence et son rôle sont mis à jour.</p>
+        </section>
+
+        <section class="card panel">
+            <div class="panel-head">
+                <h2>Comptes</h2>
+                <span class="muted" id="count"></span>
+            </div>
+            <div class="table-scroll">
+                <table class="table">
+                    <thead><tr><th>E-mail</th><th>Agence</th><th>Rôle</th><th>Accès</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                    <tbody id="comptes"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+        <nav class="footer-legal-links" aria-label="Informations légales">
+            <a href="mentions-legales.html">Mentions légales</a>
+            <a href="confidentialite.html">Confidentialité (RGPD)</a>
+            <a href="cookies.html">Cookies</a>
+            <a href="conditions-generales.html">Conditions générales</a>
+        </nav>
+    </div>
+</footer>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

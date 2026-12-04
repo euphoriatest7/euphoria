@@ -1,0 +1,25 @@
+/* EuphorIA — configuration Firebase (V3 : espace client)
+   ------------------------------------------------------------------
+   À remplir avec les valeurs de : Console Firebase → ⚙️ Paramètres du
+   projet → Vos applications → Application Web → « Configuration SDK ».
+   Ces valeurs ne sont pas secrètes : elles identifient le projet, la
+   sécurité est assurée par les règles Firestore.
+
+   Tant que apiKey est vide, les pages s'ouvrent en MODE APERÇU
+   (données fictives) : connexion.html?apercu, espace.html?apercu=agence,
+   espace.html?apercu=admin, admin.html?apercu=admin.
+*/
+export const firebaseConfig = {
+    apiKey: "AIzaSyBTWkF6IHEnXm5vHf-vR4v-FJsS5jpy67E",
+    authDomain: "euphoria-f9755.firebaseapp.com",
+    projectId: "euphoria-f9755",
+    appId: "1:827799606451:web:fffbc7997437b84568ccc6"
+};
+
+// Fournisseurs de connexion affichés sur connexion.html : 'google', 'microsoft'.
+// Microsoft est désactivé tant que l'application Azure n'est pas créée :
+// pour le réactiver, écrire ['google', 'microsoft'].
+export const FOURNISSEURS = ['google'];
+
+// Adresse affichée pour le support et le contact.
+export const CONTACT_EMAIL = 'goran_walravens@outlook.com';
