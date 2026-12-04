@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Mon espace | EuphorIA</title>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <section class="welcome">
+            <p class="eyebrow">Espace client</p>
+            <h1 id="hello">Bonjour 👋</h1>
+            <p class="lead">Agence : <strong id="agence">…</strong></p>
+        </section>
+
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives, Firebase n'est pas encore configuré.</p>
+
+        <section class="tiles" aria-label="Actions disponibles">
+            <button class="tile" type="button" data-bientot>
+                <span class="tile-icon">🤖</span>
+                <h3>Agent e-mail</h3>
+                <p>État de votre agent e-mail et mise en pause.</p>
+                <span class="badge">Bientôt</span>
+            </button>
+            <a class="tile" href="agent.html?agent=reseaux" data-agent>
+                <span class="tile-icon">📣</span>
+                <h3>Agent réseaux sociaux</h3>
+                <p>Publication de vos biens sur Facebook, Instagram et LinkedIn, et planification des posts.</p>
+                <span class="badge badge-test">Test</span>
+            </a>
+            <button class="tile" type="button" data-bientot>
+                <span class="tile-icon">📊</span>
+                <h3>Statistiques</h3>
+                <p>E-mails traités, brouillons préparés et temps gagné.</p>
+                <span class="badge">Bientôt</span>
+            </button>
+            <button class="tile" type="button" data-bientot>
+                <span class="tile-icon">📄</span>
+                <h3>Mes documents</h3>
+                <p>Devis, contrat, accord de traitement des données et factures.</p>
+                <span class="badge">Bientôt</span>
+            </button>
+            <a class="tile" data-mail="Demande de modification de l'agent">
+                <span class="tile-icon">✏️</span>
+                <h3>Demander une modification</h3>
+                <p>Nouvelle règle, nouvelle information, nouveau type d'e-mail à traiter.</p>
+            </a>
+            <a class="tile" data-mail="Signalement d'un problème">
+                <span class="tile-icon">🛠️</span>
+                <h3>Signaler un problème</h3>
+                <p>Prise en charge sous 48 heures, par e-mail ou téléphone.</p>
+            </a>
+            <a class="tile" data-mail="Question à EuphorIA">
+                <span class="tile-icon">💬</span>
+                <h3>Contacter EuphorIA</h3>
+                <p>Une question sur votre abonnement ou votre agent ?</p>
+            </a>
+            <a class="tile tile-admin" id="tile-admin" href="admin.html" hidden>
+                <span class="tile-icon">⚙️</span>
+                <h3>Espace admin</h3>
+                <p>Gérer les agences et leurs accès.</p>
+            </a>
+        </section>
+    </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+        <nav class="footer-legal-links" aria-label="Informations légales">
+            <a href="mentions-legales.html">Mentions légales</a>
+            <a href="confidentialite.html">Confidentialité (RGPD)</a>
+            <a href="cookies.html">Cookies</a>
+            <a href="conditions-generales.html">Conditions générales</a>
+        </nav>
+    </div>
+</footer>
+<script type="module" src="js/espace.js"></script>
+</body>
+</html>

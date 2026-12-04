@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Connexion à l'espace client | EuphorIA</title>
+    <meta name="description" content="Connectez-vous à votre espace client EuphorIA."/>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="page-login">
+<div class="wrap">
+    <div class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <a class="back" href="index.html">← Retour au site</a>
+    </div>
+
+    <main class="card login-card">
+        <div class="login-logo" aria-hidden="true">🔐</div>
+        <h1>Espace client</h1>
+        <p class="lead">Connectez-vous avec le compte e-mail de votre agence.</p>
+
+        <div class="login-buttons">
+            <button class="btn-provider" type="button" data-fournisseur="google">
+                <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
+                Continuer avec Google
+            </button>
+            <button class="btn-provider" type="button" data-fournisseur="microsoft">
+                <svg viewBox="0 0 23 23" aria-hidden="true"><path fill="#f35325" d="M1 1h10v10H1z"/><path fill="#81bc06" d="M12 1h10v10H12z"/><path fill="#05a6f0" d="M1 12h10v10H1z"/><path fill="#ffba08" d="M12 12h10v10H12z"/></svg>
+                Continuer avec Microsoft
+            </button>
+        </div>
+
+        <p class="login-wait" id="login-wait" hidden>Connexion en cours… terminez dans la fenêtre qui s'est ouverte.</p>
+        <p class="login-error" id="login-error" role="alert" hidden></p>
+
+        <p class="login-note">
+            L'accès est réservé aux agences clientes d'EuphorIA. Pas encore client ?
+            <a href="index.html#contact">Contactez-nous</a> ou <a href="demo.html">essayez la démo</a>.
+        </p>
+        <p class="login-legal">
+            En vous connectant, vous acceptez nos <a href="conditions-generales.html">conditions générales</a>.
+            Vos données de connexion sont traitées selon notre <a href="confidentialite.html">politique de confidentialité</a>.
+        </p>
+        <p class="apercu-note" id="apercu-note" hidden>
+            <strong>Mode aperçu</strong> — Firebase n'est pas encore configuré : les boutons ouvrent un espace fictif.
+            <a href="espace.html?apercu=admin">Voir l'espace en tant qu'admin</a>
+        </p>
+    </main>
+</div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+        <nav class="footer-legal-links" aria-label="Informations légales">
+            <a href="mentions-legales.html">Mentions légales</a>
+            <a href="confidentialite.html">Confidentialité (RGPD)</a>
+            <a href="cookies.html">Cookies</a>
+            <a href="conditions-generales.html">Conditions générales</a>
+        </nav>
+    </div>
+</footer>
+<script type="module" src="js/connexion.js"></script>
+</body>
+</html>
