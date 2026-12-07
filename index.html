@@ -217,7 +217,7 @@
                             </div>
                             <h3>Phase test</h3>
                         </div>
-                        <p>Une phase test de deux semaines est toujours prévue, sans condition et sans engagement. Elle permet à nos clients de vérifier si l’agent leur convient, de demander les adaptations nécessaires et de valider son fonctionnement. Si la solution vous satisfait, nous l’implémentons ensuite dans votre agence comme convenu.</p>
+                        <p>Une phase test de deux semaines est toujours prévue, sans engagement. Elle permet à nos clients de vérifier si l’agent leur convient, de demander les adaptations nécessaires et de valider son fonctionnement. Ses conditions sont précisées dans votre devis. Si la solution vous satisfait, nous l’implémentons ensuite dans votre agence comme convenu.</p>
                     </div>
                     <div class="card">
                         <div class="card-header">
@@ -229,7 +229,7 @@
                             </div>
                             <h3>Suivi et maintenance</h3>
                         </div>
-                        <p>L’accompagnement ne s’arrête pas après l’implémentation. En cas de souci, d’ajustement, de modification ou de débogage, nous assurons un service de maintenance fiable et durable.</p>
+                        <p>L’accompagnement ne s’arrête pas après l’implémentation. Votre abonnement mensuel comprend le fonctionnement de l’agent et un service de maintenance fiable et durable : en cas de souci, d’ajustement, de modification ou de débogage, nous prenons votre demande en charge sous 48 heures.</p>
                     </div>
                 </div>
             </div>
@@ -264,13 +264,13 @@
                     <details class="faq-item">
                         <summary class="faq-question">L’agent peut-il répondre tout seul ?</summary>
                         <div class="faq-answer">
-            Oui, c’est possible. Cependant, nous avons généralement l’habitude de travailler avec une génération de brouillons que vous pouvez valider en un clic avant l’envoi. Nous restons bien entendu à votre écoute et concevons l’agent en fonction de vos demandes, de votre niveau de contrôle souhaité et de votre manière de fonctionner.
+            Oui, c’est possible, sur demande écrite de votre part. Par défaut, l’agent prépare des brouillons que vous validez en un clic avant l’envoi : vous gardez ainsi le contrôle de chaque réponse. Si vous choisissez l’envoi automatique, nous le recommandons pour les demandes simples et répétitives, et nous concevons l’agent selon le niveau de contrôle que vous souhaitez.
           </div>
                     </details>
                     <details class="faq-item">
                         <summary class="faq-question">Comment se déroule la phase test ?</summary>
                         <div class="faq-answer">
-            Une phase test de deux semaines est prévue, sans condition et sans engagement. Elle vous permet de vérifier si l’agent vous convient, de demander les adaptations nécessaires et de valider son fonctionnement avant l’implémentation finale.
+            Une phase test de deux semaines est prévue, sans engagement. Elle vous permet de vérifier si l’agent vous convient, de demander les adaptations nécessaires et de valider son fonctionnement avant l’implémentation finale. Ses conditions (gratuite ou non) sont précisées dans votre devis. Si vous ne poursuivez pas, l’agent est désactivé et vos données sont supprimées sous 7 jours.
           </div>
                     </details>
                     <details class="faq-item">
@@ -282,7 +282,7 @@
                     <details class="faq-item">
                         <summary class="faq-question">Que se passe-t-il après l’implémentation ?</summary>
                         <div class="faq-answer">
-            Après l’implémentation, nous assurons un service de maintenance fiable et durable. En cas de souci, d’ajustement, de modification ou de débogage, vous disposez d’un accompagnement pour garder une solution efficace dans le temps.
+            Après l’implémentation, un abonnement mensuel sans durée minimale couvre le fonctionnement de l’agent (outils d’intelligence artificielle et d’automatisation compris) ainsi que sa maintenance. En cas de souci, d’ajustement, de modification ou de débogage, votre demande est prise en charge sous 48 heures. L’abonnement est résiliable à tout moment avec un préavis d’un mois.
           </div>
                     </details>
                 </div>
@@ -306,7 +306,7 @@
                             <textarea name="message" rows="5" placeholder="Votre projet (contexte, objectifs, délais)" required></textarea>
                             <p class="form-privacy">
                                 Vos nom, e-mail et message servent uniquement à répondre à votre demande. Ils transitent par notre prestataire de formulaire (Formspree) et ne sont jamais revendus.
-                                Pour en savoir plus et exercer vos droits : <a href="confidentialite.html">politique de confidentialité</a>.
+                                Pour exercer vos droits (accès, rectification, suppression), écrivez-nous à goran_walravens@outlook.com.
                             </p>
                             <button type="submit" class="btn btn-full">Envoyer le message</button>
                         </form>
@@ -375,55 +375,8 @@
             <div class="footer-legal">
                 <span>© 2026 EuphorIA — Tournai, Belgique.</span>
                 <span>BCE : 1038.779.532</span>
-                <nav class="footer-legal-links" aria-label="Informations légales">
-                    <a href="mentions-legales.html">Mentions légales</a>
-                    <a href="confidentialite.html">Confidentialité (RGPD)</a>
-                    <a href="cookies.html">Cookies</a>
-                    <a href="conditions-generales.html">Conditions générales</a>
-                </nav>
             </div>
         </footer>
-        <script>
-            // Envoi du formulaire sans quitter la page, puis affichage du message de confirmation.
-            // Si le script échoue, le formulaire reste envoyé normalement vers Formspree.
-            (function () {
-                var form = document.getElementById('rdv-form');
-                var success = document.getElementById('rdv-success');
-                if (!form || !success || !window.fetch) return;
-                var button = form.querySelector('button[type="submit"]');
-                var label = button.textContent;
-
-                form.addEventListener('submit', function (event) {
-                    event.preventDefault();
-                    button.disabled = true;
-                    button.textContent = 'Envoi en cours…';
-
-                    fetch(form.action, {
-                        method: 'POST',
-                        body: new FormData(form),
-                        headers: { 'Accept': 'application/json' }
-                    }).then(function (response) {
-                        if (!response.ok) throw new Error('Envoi refusé');
-                        form.reset();
-                        form.style.display = 'none';
-                        success.style.display = 'block';
-                        requestAnimationFrame(function () { success.classList.add('show'); });
-                        success.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }).catch(function () {
-                        button.disabled = false;
-                        button.textContent = label;
-                        var error = form.querySelector('.form-error');
-                        if (!error) {
-                            error = document.createElement('p');
-                            error.className = 'form-error';
-                            error.setAttribute('role', 'alert');
-                            error.style.cssText = 'color:#fca5a5;margin-top:12px;font-size:.9rem;';
-                            form.appendChild(error);
-                        }
-                        error.textContent = 'Le message n’a pas pu être envoyé. Réessayez ou écrivez-nous à goran_walravens@outlook.com.';
-                    });
-                });
-            })();
-        </script>
+        <script src="js/main.js" defer></script>
     </body>
 </html>

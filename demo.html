@@ -10,7 +10,7 @@
     <meta property="og:locale" content="fr_BE"/>
     <meta property="og:site_name" content="EuphorIA"/>
     <meta property="og:title" content="Démo en direct — Agent de prise de rendez-vous | EuphorIA"/>
-    <meta property="og:description" content="Remplissez le formulaire et regardez chaque étape de l'agent s'illuminer, jusqu'à l'e-mail de confirmation."/>
+    <meta property="og:description" content="Remplissez le formulaire et regardez chaque étape de l'agent s'illuminer, jusqu'à l'invitation dans votre agenda et la conversation avec Euphoria, l'assistante IA."/>
     <meta property="og:url" content="https://www.euphor-ia.be/demo.html"/>
     <meta property="og:image" content="https://www.euphor-ia.be/images/og-image.png"/>
     <meta property="og:image:width" content="1200"/>
@@ -30,13 +30,12 @@
     <section class="intro">
         <div class="eyebrow">Démo en direct</div>
         <h1>Voyez votre agent de prise de rendez-vous travailler en temps réel</h1>
-        <p>Remplissez le formulaire comme le ferait un de vos clients. Chaque étape s'illumine au moment où l'agent la franchit, jusqu'à l'e-mail qui arrive dans votre boîte.</p>
+        <p>Remplissez le formulaire comme le ferait un de vos clients. Chaque étape s'illumine au moment où l'agent la franchit. Créneau libre : l'invitation arrive dans votre agenda et Euphoria, l'assistante IA, vous confirme le rendez-vous dans un chat. Créneau pris : Euphoria vous propose d'autres horaires.</p>
         <div class="actions">
             <button class="btn" id="open-form" type="button">📅 Tester la prise de rendez-vous</button>
             <label class="demo-toggle" id="demo-toggle">
                 <strong>Mode démo</strong>
-                <input type="checkbox" id="sim-available" checked/>
-                Créneau disponible
+                Réponses simulées, aucun e-mail envoyé
             </label>
         </div>
     </section>
@@ -138,30 +137,30 @@
                     <text class="node-label" x="45" y="136" text-anchor="middle">dans l'agenda</text>
                 </g>
 
-                <!-- 7. E-mail de confirmation -->
+                <!-- 7. Confirmation par Euphoria -->
                 <g class="node" id="n-confirm" data-color="rose" transform="translate(930,60)">
                     <rect class="node-box" width="90" height="90" rx="20"/>
                     <g class="node-icon" transform="translate(45,45)">
-                        <rect class="s" x="-16" y="-11" width="32" height="23" rx="3"/>
-                        <path class="s" d="M-15 -9 L0 3 L15 -9"/>
+                        <path class="s" d="M-15 -12 H15 a3 3 0 0 1 3 3 V7 a3 3 0 0 1 -3 3 H-2 L-9 16 V10 H-15 a3 3 0 0 1 -3 -3 V-9 a3 3 0 0 1 3 -3 Z"/>
+                        <path class="s" d="M-6 -1 l4 4 l8 -8"/>
                     </g>
                     <circle class="port" cx="0" cy="45" r="5"/>
                     <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
-                    <text class="node-label" x="45" y="118" text-anchor="middle">E-mail de</text>
-                    <text class="node-label" x="45" y="136" text-anchor="middle">confirmation</text>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">Confirmation</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">par Euphoria</text>
                 </g>
 
-                <!-- 8. E-mail créneaux alternatifs -->
+                <!-- 8. Chatbot Euphoria -->
                 <g class="node" id="n-alt" data-color="rose" transform="translate(930,260)">
                     <rect class="node-box" width="90" height="90" rx="20"/>
                     <g class="node-icon" transform="translate(45,45)">
-                        <rect class="s" x="-16" y="-11" width="32" height="23" rx="3"/>
-                        <path class="s" d="M-15 -9 L0 3 L15 -9"/>
+                        <path class="s" d="M-15 -12 H15 a3 3 0 0 1 3 3 V7 a3 3 0 0 1 -3 3 H-2 L-9 16 V10 H-15 a3 3 0 0 1 -3 -3 V-9 a3 3 0 0 1 3 -3 Z"/>
+                        <path class="s" d="M-8 -1 h.01 M0 -1 h.01 M8 -1 h.01"/>
                     </g>
                     <circle class="port" cx="0" cy="45" r="5"/>
                     <g class="badge" transform="translate(84,6)"><circle r="11"/><path d="M-5 0 l3.5 3.5 l6 -7"/></g>
-                    <text class="node-label" x="45" y="118" text-anchor="middle">E-mail créneaux</text>
-                    <text class="node-label" x="45" y="136" text-anchor="middle">alternatifs</text>
+                    <text class="node-label" x="45" y="118" text-anchor="middle">Chatbot</text>
+                    <text class="node-label" x="45" y="136" text-anchor="middle">Euphoria</text>
                 </g>
             </svg>
         </div>
@@ -182,6 +181,7 @@
             <p class="note" id="result-note" hidden></p>
         </div>
     </div>
+
 </div>
 
 <!-- Formulaire -->
@@ -189,7 +189,7 @@
     <div class="card modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <button class="close" id="close-form" type="button" aria-label="Fermer">×</button>
         <h2 id="modal-title">Demande de rendez-vous</h2>
-        <p class="lead">Mettez-vous à la place d'un client de l'agence. Vous recevrez l'e-mail de test à l'adresse indiquée.</p>
+        <p class="lead">Mettez-vous à la place d'un client de l'agence. Si le créneau est libre, vous recevez une invitation de test à l'adresse indiquée, puis Euphoria vous le confirme dans un chat.</p>
         <form id="rdv-demo-form" novalidate>
             <div class="field">
                 <label for="f-nom">Nom et prénom</label>
@@ -221,25 +221,47 @@
                 <label for="f-site">Ne pas remplir</label>
                 <input id="f-site" name="site" type="text" tabindex="-1" autocomplete="off"/>
             </div>
+            <label class="consent pris">
+                <input type="checkbox" id="f-pris"/>
+                <span><strong>Tester un créneau déjà pris</strong> — l'agent fera comme si ce créneau était occupé, et Euphoria vous proposera d'autres horaires dans un chat.</span>
+            </label>
             <label class="consent">
                 <input type="checkbox" id="f-consent" required/>
-                <span>J'accepte que mes données servent uniquement à m'envoyer cet e-mail de test. Elles ne sont pas réutilisées. <a href="confidentialite.html" target="_blank">Politique de confidentialité</a></span>
+                <span>J'accepte que mes données servent uniquement à réaliser ce test (invitation d'agenda et conversation avec Euphoria). Elles ne sont pas réutilisées.</span>
             </label>
             <button class="btn" type="submit">Envoyer ma demande</button>
         </form>
     </div>
 </div>
 
+<!-- Chatbot Euphoria : bulle flottante -->
+<button class="chat-launcher" id="chat-launcher" type="button" hidden aria-controls="chat" aria-expanded="false" aria-label="Ouvrir la conversation avec Euphoria">
+    <span aria-hidden="true">E</span>
+    <span class="chat-badge" id="chat-badge" hidden>1</span>
+</button>
+<section class="card chat" id="chat" hidden role="dialog" aria-labelledby="chat-title">
+    <header class="chat-head">
+        <div class="chat-avatar" aria-hidden="true">E</div>
+        <div class="chat-id">
+            <h2 id="chat-title">Euphoria</h2>
+            <p class="chat-status"><span class="chat-dot"></span> Assistante IA de l'agence</p>
+        </div>
+        <button class="chat-min" id="chat-min" type="button" aria-label="Réduire la conversation">−</button>
+    </header>
+    <ol class="chat-msgs" id="chat-msgs" aria-live="polite"></ol>
+    <div class="chat-chips" id="chat-chips"></div>
+    <form class="chat-form" id="chat-form" autocomplete="off">
+        <label for="chat-input" class="sr-only">Votre message</label>
+        <input id="chat-input" type="text" maxlength="500" placeholder="Écrivez votre message…"/>
+        <button class="btn chat-send" type="submit" aria-label="Envoyer le message">➤</button>
+    </form>
+    <p class="chat-note">Réponses générées par une intelligence artificielle. Conversation de test, supprimée sous 7 jours.</p>
+</section>
+
 <footer class="demo-footer">
     <div class="footer-legal">
         <span>© 2026 EuphorIA — Tournai, Belgique.</span>
         <span>BCE : 1038.779.532</span>
-        <nav class="footer-legal-links" aria-label="Informations légales">
-            <a href="mentions-legales.html">Mentions légales</a>
-            <a href="confidentialite.html">Confidentialité (RGPD)</a>
-            <a href="cookies.html">Cookies</a>
-            <a href="conditions-generales.html">Conditions générales</a>
-        </nav>
     </div>
 </footer>
 <script src="js/demo.js" defer></script>

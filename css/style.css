@@ -1304,3 +1304,6 @@
                     justify-content: center
                 }
             }
+
+/* Message d'erreur du formulaire de contact */
+.form-error { color: #fca5a5; margin-top: 12px; font-size: .9rem; }

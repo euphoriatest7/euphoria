@@ -1,12 +1,17 @@
 /* EuphorIA — logique de la page démo (demo.html) */
 /* ============================================================
    CONFIGURATION
-   webhookUrl : URL de production du nœud « Webhook » n8n.
+   webhookUrl : URL de production du nœud « Webhook » n8n (workflow de démo).
+   chatUrl    : URL du chatbot Euphoria. Même adresse que webhookUrl si le chat est
+                dans le workflow de démo (le champ « action » sert d'aiguillage :
+                'reserver' ou 'chat'), ou l'URL d'un workflow séparé.
    Laissez vide pour le mode démo (animation simulée, aucun e-mail).
    Le mode démo peut aussi être forcé avec ?demo à la fin de l'adresse.
    ============================================================ */
 var CONFIG = {
-    webhookUrl: '',
+    webhookUrl: 'https://goran-ia.app.n8n.cloud/webhook/demo-rdv', // URL de production (workflow actif)
+    chatUrl: 'https://goran-ia.app.n8n.cloud/webhook/demo-rdv',    // chatbot Euphoria (même workflow)
+    chatMax: 15,          // nombre maximum de messages par conversation de test
     stepDelay: 1100,      // durée d'une étape (ms)
     timeout: 45000        // délai max d'attente de n8n (ms)
 };
@@ -53,7 +58,11 @@ function closeForm() {
 $('open-form').addEventListener('click', openForm);
 $('close-form').addEventListener('click', closeForm);
 $('overlay').addEventListener('click', function (e) { if (e.target === this) closeForm(); });
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeForm(); });
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if ($('overlay').classList.contains('open')) closeForm();
+    else if (!$('chat').hidden) hideChat();
+});
 
 $('rdv-demo-form').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -65,6 +74,8 @@ $('rdv-demo-form').addEventListener('submit', function (e) {
         type: $('f-type').value,
         date: $('f-date').value,
         heure: $('f-heure').value,
+        simulerPris: $('f-pris').checked,
+        action: 'reserver',
         source: 'demo-euphoria'
     };
     closeForm();
@@ -127,6 +138,7 @@ function reset() {
     EDGES.forEach(function (e) { setEdge(e, null); });
     ['l-true', 'l-false'].forEach(function (l) { $(l).setAttribute('class', 'edge-label'); });
     $('log').innerHTML = '';
+    resetChat();
 }
 function fmt(date, heure) {
     var d = new Date(date + 'T' + heure);
@@ -149,8 +161,8 @@ function alternatives(date, heure) {
 function callAgent(data) {
     if (DEMO) {
         return wait(1500).then(function () {
-            var ok = $('sim-available').checked;
-            return { disponible: ok, alternatives: ok ? [] : alternatives(data.date, data.heure) };
+            var ok = !data.simulerPris;
+            return { disponible: ok, alternatives: ok ? [] : alternatives(data.date, data.heure), eventId: '' };
         });
     }
     var ctrl = new AbortController();
@@ -167,7 +179,8 @@ function callAgent(data) {
     }).then(function (json) {
         return {
             disponible: json.disponible !== false,
-            alternatives: Array.isArray(json.alternatives) ? json.alternatives : []
+            alternatives: Array.isArray(json.alternatives) ? json.alternatives : [],
+            eventId: json.eventId || ''
         };
     });
 }
@@ -238,11 +251,12 @@ async function run(data) {
         await travel('e-event-confirm', D * .6);
 
         setNode('n-confirm', 'running');
-        log('E-mail de confirmation envoyé à ' + data.email + '.', 'ok');
+        log('Invitation envoyée à ' + data.email + ' ; Euphoria confirme le rendez-vous dans le chat.', 'ok');
         await wait(D * .8);
         setNode('n-confirm', 'done');
-        result('success', '✅', 'Rendez-vous confirmé', 'Un e-mail de confirmation pour le ' + quand + ' a été envoyé à ' + data.email + '.',
-            DEMO ? 'Mode démo : aucun e-mail n\'a réellement été envoyé.' : 'Pensez à vérifier vos courriers indésirables.');
+        result('success', '✅', 'Rendez-vous confirmé', 'L\'invitation pour le ' + quand + ' a été envoyée à ' + data.email + '. Euphoria vous le confirme dans la bulle en bas à droite.',
+            DEMO ? 'Mode démo : aucune invitation n\'a réellement été envoyée.' : 'Pensez à vérifier vos courriers indésirables.');
+        startChat(data, [], 'confirme', res.eventId);
     } else {
         $('l-false').setAttribute('class', 'edge-label on');
         $('l-true').setAttribute('class', 'edge-label skipped');
@@ -251,12 +265,13 @@ async function run(data) {
         await travel('e-if-alt', D * .9);
 
         setNode('n-alt', 'running');
-        if (res.alternatives.length) log('Créneaux proposés : ' + res.alternatives.join(' · ') + '.');
-        log('E-mail avec des créneaux alternatifs envoyé à ' + data.email + '.', 'ok');
+        if (res.alternatives.length) log('Autres créneaux à proposer : ' + res.alternatives.join(' · ') + '.');
+        log('Euphoria, l\'assistante IA, ouvre la conversation.', 'ok');
         await wait(D * .8);
         setNode('n-alt', 'done');
-        result('alt', '📆', 'Créneaux alternatifs proposés', 'Ce créneau était pris : l\'agent a proposé d\'autres horaires par e-mail à ' + data.email + '.',
-            DEMO ? 'Mode démo : aucun e-mail n\'a réellement été envoyé.' : 'Pensez à vérifier vos courriers indésirables.');
+        result('alt', '💬', 'Euphoria prend le relais', 'Ce créneau est déjà pris : discutez avec Euphoria dans la bulle en bas à droite pour choisir un autre horaire.',
+            DEMO ? 'Mode démo : réponses simulées, aucune invitation envoyée.' : '');
+        startChat(data, res.alternatives, 'pris', '');
     }
     log('Traitement terminé.', 'ok');
     finish();
@@ -267,3 +282,179 @@ function finish() {
     $('open-form').disabled = false;
     $('open-form').textContent = '🔁 Refaire un test';
 }
+
+/* ---------- Chatbot Euphoria ---------- */
+var chat = { session: null, ctx: null, busy: false, count: 0, unread: 0 };
+
+function newSession() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+function addMsg(who, text, extra) {
+    var li = document.createElement('li');
+    li.className = 'msg ' + who + (extra ? ' ' + extra : '');
+    li.textContent = text;
+    $('chat-msgs').appendChild(li);
+    $('chat-msgs').scrollTop = $('chat-msgs').scrollHeight;
+    if (who === 'bot' && $('chat').hidden) {
+        chat.unread++;
+        $('chat-badge').textContent = chat.unread;
+        $('chat-badge').hidden = false;
+        $('chat-launcher').classList.remove('attention');
+        void $('chat-launcher').offsetWidth;
+        $('chat-launcher').classList.add('attention');
+    }
+    return li;
+}
+function typing(on) {
+    var t = $('chat-typing');
+    if (on && !t) {
+        t = document.createElement('li');
+        t.id = 'chat-typing';
+        t.className = 'msg bot typing';
+        t.setAttribute('aria-label', 'Euphoria écrit…');
+        t.innerHTML = '<i></i><i></i><i></i>';
+        $('chat-msgs').appendChild(t);
+        $('chat-msgs').scrollTop = $('chat-msgs').scrollHeight;
+    } else if (!on && t) t.remove();
+}
+function setChips(list) {
+    var box = $('chat-chips');
+    box.innerHTML = '';
+    list.forEach(function (item) {
+        var label = typeof item === 'string' ? item : item.label;
+        var msg = typeof item === 'string' ? 'Je prends le ' + item + '.' : item.msg;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.textContent = label;
+        b.addEventListener('click', function () { sendChat(msg); });
+        box.appendChild(b);
+    });
+}
+function showChat() {
+    $('chat').hidden = false;
+    $('chat-launcher').setAttribute('aria-expanded', 'true');
+    $('chat-launcher').setAttribute('aria-label', 'Réduire la conversation avec Euphoria');
+    chat.unread = 0;
+    $('chat-badge').hidden = true;
+    $('chat-msgs').scrollTop = $('chat-msgs').scrollHeight;
+    setTimeout(function () { $('chat-input').focus({ preventScroll: true }); }, 50);
+}
+function hideChat() {
+    $('chat').hidden = true;
+    $('chat-launcher').setAttribute('aria-expanded', 'false');
+    $('chat-launcher').setAttribute('aria-label', 'Ouvrir la conversation avec Euphoria');
+    $('chat-launcher').focus({ preventScroll: true });
+}
+function resetChat() {
+    $('chat').hidden = true;
+    $('chat-launcher').hidden = true;
+    $('chat-launcher').classList.remove('attention');
+    $('chat-badge').hidden = true;
+    $('chat-msgs').innerHTML = '';
+    $('chat-chips').innerHTML = '';
+    chat.session = null;
+    chat.unread = 0;
+}
+$('chat-launcher').addEventListener('click', function () {
+    if ($('chat').hidden) showChat(); else hideChat();
+});
+$('chat-min').addEventListener('click', hideChat);
+function startChat(data, alts, statut, eventId) {
+    chat.session = newSession();
+    chat.count = 0;
+    chat.ctx = {
+        statut: statut,                 // 'confirme' (créneau libre, déjà réservé) ou 'pris'
+        eventId: eventId || '',
+        nom: data.nom, email: data.email, type: data.type,
+        date: data.date, heure: data.heure, quand: fmt(data.date, data.heure),
+        alternatives: alts
+    };
+    $('chat-msgs').innerHTML = '';
+    chat.unread = 0;
+    $('chat-launcher').hidden = false;
+    var intro = 'Bonjour ' + data.nom + ', je suis Euphoria, l\'assistante de l\'agence. 👋\n';
+    if (statut === 'confirme') {
+        intro += 'C\'est confirmé : votre rendez-vous « ' + data.type + ' » est réservé le ' + chat.ctx.quand + '. 📅\n' +
+            'L\'invitation vient d\'être envoyée à ' + data.email + '.\n\n' +
+            'Vous souhaitez changer d\'horaire ou avez une question sur ce rendez-vous ? Je suis là.';
+        addMsg('bot', intro);
+        setChips([
+            { label: 'Changer d\'horaire', msg: 'Je voudrais changer l\'horaire de mon rendez-vous.' },
+            { label: 'Merci, c\'est parfait', msg: 'Merci, c\'est parfait !' }
+        ]);
+    } else {
+        intro += 'Le créneau du ' + chat.ctx.quand + ' est malheureusement déjà pris.\n\n';
+        intro += alts.length
+            ? 'Je peux vous proposer :\n' + alts.map(function (a) { return '• ' + a; }).join('\n') +
+              '\n\nLequel vous convient ? Vous pouvez aussi m\'indiquer un autre moment.'
+            : 'Quel autre jour ou quelle autre heure vous conviendrait ?';
+        addMsg('bot', intro);
+        setChips(alts);
+    }
+    setTimeout(showChat, 500);
+}
+function simulateReply(text) {
+    var alts = chat.ctx.alternatives, choix = null;
+    alts.forEach(function (a) { if (text.toLowerCase().indexOf(a.toLowerCase()) !== -1) choix = a; });
+    var m = text.match(/\b([1-3])\b/);
+    if (!choix && m && alts[m[1] - 1]) choix = alts[m[1] - 1];
+    return wait(1200).then(function () {
+        if (chat.ctx.statut === 'confirme') {
+            return /chang|déplac|deplac|autre|décal|decal/i.test(text)
+                ? 'Bien sûr ! Dites-moi le jour et l\'heure qui vous conviennent : en situation réelle, je vérifie l\'agenda et je déplace votre rendez-vous.\n\n(Mode démo : réponse simulée.)'
+                : 'Avec plaisir ! À très bientôt pour votre rendez-vous.\n\n(Mode démo : réponse simulée.)';
+        }
+        return choix
+            ? 'Parfait, c\'est noté pour le ' + choix + ' ! En situation réelle, je crée le rendez-vous et vous recevez l\'invitation dans votre agenda.\n\n(Mode démo : aucune invitation n\'a été envoyée.)'
+            : 'En situation réelle, je vérifie l\'agenda de l\'agence pour ce moment-là et je vous réponds tout de suite.\n\n(Mode démo : réponse simulée.)';
+    });
+}
+function askEuphoria(text) {
+    if (DEMO || !CONFIG.chatUrl) return simulateReply(text);
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, CONFIG.timeout);
+    return fetch(CONFIG.chatUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'chat', sessionId: chat.session, message: text, contexte: chat.ctx, source: 'demo-euphoria' }),
+        signal: ctrl.signal
+    }).then(function (r) {
+        clearTimeout(timer);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    }).then(function (json) {
+        var rep = json.reponse || json.output || json.text;
+        if (!rep) throw new Error('Réponse vide');
+        return String(rep);
+    });
+}
+async function sendChat(text) {
+    text = (text || '').trim();
+    if (!text || chat.busy || !chat.session) return;
+    if (chat.count >= CONFIG.chatMax) {
+        addMsg('bot', 'Cette conversation de test est terminée (limite de ' + CONFIG.chatMax + ' messages). Relancez un test pour recommencer.');
+        return;
+    }
+    chat.count++;
+    chat.busy = true;
+    $('chat-input').value = '';
+    $('chat-input').disabled = true;
+    $('chat-chips').innerHTML = '';
+    addMsg('user', text);
+    typing(true);
+    try {
+        var rep = await askEuphoria(text);
+        typing(false);
+        addMsg('bot', rep);
+    } catch (err) {
+        typing(false);
+        addMsg('bot', 'Désolée, je n\'arrive pas à répondre pour le moment. Réessayez dans un instant.', 'err');
+    }
+    chat.busy = false;
+    $('chat-input').disabled = false;
+    $('chat-input').focus({ preventScroll: true });
+}
+$('chat-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    sendChat($('chat-input').value);
+});
