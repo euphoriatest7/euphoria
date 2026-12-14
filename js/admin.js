@@ -2,6 +2,7 @@
 import { exigerCompte, deconnecter, listerComptes, enregistrerCompte, supprimerCompte, accesAgent, dateFr, APERCU,
     activiteCompte, oublierDoubleAuth, listerFormules, enregistrerFormule, supprimerFormule } from './auth.js';
 import { CATALOGUE, AGENTS } from './agents-config.js';
+import { initDisposition } from './disposition.js';
 import { listerErreurs, marquerErreursVues, supprimerErreurs, assignerDemande, prevenirAssigne, toutesNotesDemandes, enregistrerNotesDemande, listerReponsesTypes, enregistrerReponseType, supprimerReponseType, REPONSES_DE_BASE, prevenirAgence, listerPaiements, enregistrerPaiement, supprimerPaiement, communicationStructuree, etatRappels, lancerRappels, inviterCompte, listerFiches, lireFiche, enregistrerFiche, historiquePeriode, sauvegardeComplete, infosSauvegarde, noterSauvegarde, journaliser, lireJournal, ACTIONS_JOURNAL, donneesCompte, supprimerCompteComplet, ecouterNonLues, toutesDemandes, majDemande, supprimerDemande, marquerLue, lireConfig, enregistrerConfig, listerDocuments, enregistrerDocument, supprimerDocument,
     TYPES_DEMANDE, STATUTS_DEMANDE, TYPES_DOCUMENT } from './services.js';
 
@@ -1614,6 +1615,7 @@ function initBlocs() {
             basculer();
         });
     });
+    initDisposition($('blocs'), { compte: moi });
 }
 
 /* ---------- Double authentification : réinitialisation (téléphone perdu) ---------- */
