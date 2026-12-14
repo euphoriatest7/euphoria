@@ -2,7 +2,7 @@
 import { exigerCompte, deconnecter, accesAgent, dateFr, APERCU, bandeauVue } from './auth.js';
 import { CATALOGUE } from './agents-config.js';
 import { CONTACT_EMAIL } from './firebase-config.js';
-import { mesDemandes, journaliser } from './services.js';
+import { mesDemandes, lireCoordonnees, journaliser } from './services.js';
 import { initTraces, tracer } from './traces.js';
 import { installerCloche } from './cloche.js';
 
@@ -109,6 +109,14 @@ async function init() {
         b.className = 'badge badge-nouveau';
         b.textContent = n > 1 ? n + ' nouvelles réponses' : '1 nouvelle réponse';
         $('tile-contact').appendChild(b);
+    }).catch(() => {});
+    // Informations de l'agence jamais remplies : on le signale
+    if (compte.role !== 'admin') lireCoordonnees().then(c => {
+        if (c || !$('tile-infos')) return;
+        const b = document.createElement('span');
+        b.className = 'badge badge-fin';
+        b.textContent = 'À compléter';
+        $('tile-infos').appendChild(b);
     }).catch(() => {});
     if (compte.role === 'admin' && !vue) {
         // Admin : pas besoin des tuiles de contact ni des documents de l'agence

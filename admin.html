@@ -559,13 +559,10 @@
             <button class="btn-small" type="button" id="fiche-ajouter-utilisateur">＋ Ajouter un utilisateur</button>
         </div>
 
-        <h3 class="fiche-h3">Coordonnées</h3>
-        <div class="fiche-champs">
-            <label>Personne de contact <input name="contact" maxlength="120" autocomplete="off" placeholder="Prénom Nom"></label>
-            <label>Téléphone <input name="telephone" type="tel" maxlength="40" autocomplete="off" placeholder="+32 …"></label>
-            <label class="fiche-large">Adresse <input name="adresse" maxlength="200" autocomplete="off" placeholder="Rue, n°, code postal, ville"></label>
-            <label>N° d'entreprise / TVA <input name="tva" maxlength="40" autocomplete="off" placeholder="BE 0…"></label>
-            <label>Site web <input name="site" type="url" maxlength="200" autocomplete="off" placeholder="https://…"></label>
+        <div id="fiche-bloc-coord">
+            <h3 class="fiche-h3">📇 Coordonnées <small class="muted">— remplies par l'agence, lecture seule</small></h3>
+            <dl class="fiche-coord" id="fiche-coord"></dl>
+            <p class="hint" id="fiche-coord-maj"></p>
         </div>
         <label class="fiche-notes">🔒 Notes internes <small class="muted">(jamais visibles par l'agence)</small>
             <textarea name="notes" rows="4" maxlength="5000" placeholder="Historique commercial, préférences, points d'attention…"></textarea>
@@ -584,7 +581,7 @@
         <p class="hint" id="fiche-maj"></p>
         <div class="dlg-actions">
             <button class="btn-small" type="button" id="fiche-fermer">Fermer</button>
-            <button class="btn" type="submit" id="fiche-ok">Enregistrer la fiche</button>
+            <button class="btn" type="submit" id="fiche-ok">Enregistrer les notes</button>
         </div>
     </form>
 </dialog>

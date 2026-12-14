@@ -299,12 +299,13 @@ function historiqueExemple(email = '') {
 /* ---------- Admin : suppression complète d'un compte (RGPD) ----------
    Supprime : comptes/{email} et ses sous-collections (historique, documents, reglages),
    ses demandes, puis son utilisateur Firebase Authentication (via le Google Apps Script). */
+const reglagesApercu = email => { const c = lireLS(CLE_COORD, {})[email]; return c ? [{ id: 'coordonnees', ...c }] : []; };
 const SOUS_COLLECTIONS = ['historique', 'documents', 'reglages'];
 /** Toutes les données d'un compte, pour l'export avant suppression. */
 export async function donneesCompte(email) {
     if (APERCU) {
         const compte = { email };
-        return { exporteLe: maintenant(), compte, historique: [], documents: await listerDocuments(email), reglages: [], demandes: demandesApercuCompletes().filter(d => d.email === email) };
+        return { exporteLe: maintenant(), compte, historique: [], documents: await listerDocuments(email), reglages: reglagesApercu(email), demandes: demandesApercuCompletes().filter(d => d.email === email) };
     }
     const { db, S } = await outilsFirebase();
     const lire = async nom => (await S.getDocs(S.collection(db, 'comptes', email, nom))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -321,6 +322,7 @@ export async function supprimerCompteComplet(email, progression = () => {}) {
     if (APERCU) {
         progression('Suppression des données…');
         ecrireLS(CLE_DOCS(email), []);
+        const co = lireLS(CLE_COORD, {}); delete co[email]; ecrireLS(CLE_COORD, co);
         oublierMessagesApercu(demandesApercu().filter(d => d.email === email).map(d => d.id));
         ecrireLS(CLE_DEM, demandesApercu().filter(d => d.email !== email));
         await supprimerCompte(email);
@@ -431,7 +433,7 @@ export async function sauvegardeComplete(progression = () => {}) {
         comptes: [], demandes: [], formules: [], config: [], journal: [] };
     if (APERCU) {
         const { listerComptes } = await import('./auth.js');
-        res.comptes = await Promise.all((await listerComptes()).map(async c => ({ ...c, historique: [], documents: await listerDocuments(c.email), reglages: [] })));
+        res.comptes = await Promise.all((await listerComptes()).map(async c => ({ ...c, historique: [], documents: await listerDocuments(c.email), reglages: reglagesApercu(c.email) })));
         res.demandes = demandesApercuCompletes();
         res.journal = lireLS(CLE_JOURNAL, []);
         res.fiches = Object.entries(lireLS(CLE_FICHES, {})).map(([id, f]) => ({ id, ...f }));
@@ -472,8 +474,32 @@ export async function noterSauvegarde(resume) {
     await S.setDoc(S.doc(db, 'config', 'sauvegarde'), info);
 }
 
+/* ---------- Informations de l'agence ----------
+   Firestore : comptes/{email}/reglages/coordonnees = { contact, telephone, adresse, tva, site, maj, majPar }
+   Remplies par l'agence (compte principal) ; l'admin les lit, les règles Firestore lui refusent l'écriture. */
+export const CHAMPS_COORDONNEES = { contact: 120, telephone: 40, adresse: 200, tva: 40, site: 200 };     // longueurs maximales
+const CLE_COORD = 'euphoria-coordonnees';
+/** Informations d'une agence (null si elle ne les a pas encore remplies). Sans e-mail : celles de l'agence connectée. */
+export async function lireCoordonnees(email) {
+    email = email || await emailDonnees();
+    if (APERCU) return lireLS(CLE_COORD, {})[email] || null;
+    const { db, S } = await outilsFirebase();
+    const d = await S.getDoc(S.doc(db, 'comptes', email, 'reglages', 'coordonnees'));
+    return d.exists() ? d.data() : null;
+}
+export async function enregistrerCoordonnees(infos) {
+    refuserSiLecture();
+    const email = await emailDonnees(), moi = await emailConnecte();
+    const data = { maj: maintenant(), majPar: moi };
+    Object.entries(CHAMPS_COORDONNEES).forEach(([k, max]) => { data[k] = String(infos[k] || '').trim().slice(0, max); });
+    if (APERCU) { ecrireLS(CLE_COORD, { ...lireLS(CLE_COORD, {}), [email]: data }); return data; }
+    const { db, S } = await outilsFirebase();
+    await S.setDoc(S.doc(db, 'comptes', email, 'reglages', 'coordonnees'), data);
+    return data;
+}
+
 /* ---------- Admin : fiche agence ----------
-   Firestore : fiches/{email} = { contact, telephone, adresse, tva, site, notes, maj, majPar }
+   Firestore : fiches/{email} = { notes, maj, majPar } (+ anciennes coordonnées, saisies par un admin avant que l'agence ne remplisse les siennes)
    Collection séparée de « comptes » : l'agence peut lire son compte, mais jamais sa fiche (notes internes). */
 const CLE_FICHES = 'euphoria-fiches';
 export async function lireFiche(email) {
@@ -484,9 +510,9 @@ export async function lireFiche(email) {
 }
 export async function enregistrerFiche(email, fiche) {
     const data = { ...fiche, maj: maintenant(), majPar: await emailConnecte() };
-    if (APERCU) { const t = lireLS(CLE_FICHES, {}); t[email] = data; ecrireLS(CLE_FICHES, t); return data; }
+    if (APERCU) { const t = lireLS(CLE_FICHES, {}); t[email] = { ...t[email], ...data }; ecrireLS(CLE_FICHES, t); return t[email]; }
     const { db, S } = await outilsFirebase();
-    await S.setDoc(S.doc(db, 'fiches', email), data);
+    await S.setDoc(S.doc(db, 'fiches', email), data, { merge: true });
     return data;
 }
 /** Toutes les fiches (pour la recherche admin) : { email: fiche }. */

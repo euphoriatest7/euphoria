@@ -4,7 +4,7 @@ import { exigerCompte, deconnecter, listerComptes, enregistrerCompte, supprimerC
 import { CATALOGUE, AGENTS } from './agents-config.js';
 import { initDisposition } from './disposition.js';
 import { creerDiscussion } from './discussion.js';
-import { listerErreurs, luParAgence, marquerErreursVues, supprimerErreurs, assignerDemande, prevenirAssigne, toutesNotesDemandes, enregistrerNotesDemande, listerReponsesTypes, enregistrerReponseType, supprimerReponseType, REPONSES_DE_BASE, prevenirAgence, listerPaiements, enregistrerPaiement, supprimerPaiement, communicationStructuree, etatRappels, lancerRappels, inviterCompte, listerFiches, lireFiche, enregistrerFiche, historiquePeriode, sauvegardeComplete, infosSauvegarde, noterSauvegarde, journaliser, lireJournal, ACTIONS_JOURNAL, donneesCompte, supprimerCompteComplet, ecouterNonLues, toutesDemandes, majDemande, supprimerDemande, lireConfig, enregistrerConfig, listerDocuments, enregistrerDocument, supprimerDocument,
+import { lireCoordonnees, listerErreurs, luParAgence, marquerErreursVues, supprimerErreurs, assignerDemande, prevenirAssigne, toutesNotesDemandes, enregistrerNotesDemande, listerReponsesTypes, enregistrerReponseType, supprimerReponseType, REPONSES_DE_BASE, prevenirAgence, listerPaiements, enregistrerPaiement, supprimerPaiement, communicationStructuree, etatRappels, lancerRappels, inviterCompte, listerFiches, lireFiche, enregistrerFiche, historiquePeriode, sauvegardeComplete, infosSauvegarde, noterSauvegarde, journaliser, lireJournal, ACTIONS_JOURNAL, donneesCompte, supprimerCompteComplet, ecouterNonLues, toutesDemandes, majDemande, supprimerDemande, lireConfig, enregistrerConfig, listerDocuments, enregistrerDocument, supprimerDocument,
     TYPES_DEMANDE, STATUTS_DEMANDE, TYPES_DOCUMENT } from './services.js';
 
 const $ = id => document.getElementById(id);
@@ -80,11 +80,17 @@ async function afficher() {
         ce.dataset.label = 'Agence';
         const bf = document.createElement('button');
         bf.type = 'button';
-        bf.className = 'lien-fiche';
+        bf.className = 'nom-agence';      // au clavier ; à la souris, toute la ligne est cliquable
         bf.textContent = c.agence || '—';
         bf.title = 'Ouvrir la fiche de ' + (c.agence || c.email);
         bf.addEventListener('click', () => ouvrirFiche(principal || c));
         ce.appendChild(bf);
+        tr.classList.add('ligne-cliquable');
+        tr.addEventListener('click', ev => {
+            // Les boutons, liens et listes de la ligne gardent leur rôle ; sélectionner du texte n'ouvre rien
+            if (ev.target.closest('button, a, select, input, label') || String(getSelection())) return;
+            ouvrirFiche(principal || c);
+        });
         if (c.rattache) ce.insertAdjacentHTML('beforeend', '<small class="membre-tag">👤 utilisateur supplémentaire</small>');
         else if (membres.length) ce.insertAdjacentHTML('beforeend', '<small class="membre-tag">👥 ' + (membres.length + 1) + ' utilisateurs</small>');
         const r = cellule(tr, '');
@@ -204,6 +210,7 @@ async function afficher() {
     filtrerComptes();
     afficherEcheances();
     Promise.all(chargements).then(() => { afficherStats(liste, activites); filtrerComptes(); });
+    chargerCoordonnees();
 }
 
 /** Bandeau de synthèse au-dessus du tableau. */
@@ -262,6 +269,15 @@ function afficherStats(liste, activites) {
 
 /* ---------- Recherche et filtres des comptes ---------- */
 let fichesCache = {};
+const coordonneesCache = {};          // e-mail du compte principal → informations remplies par l'agence (null = pas encore)
+/** Pour la recherche : charge les informations des agences pas encore lues. */
+async function chargerCoordonnees() {
+    await Promise.all(comptesCache.filter(c => c.role !== 'admin' && !c.rattache && !(c.email in coordonneesCache)).map(async c => {
+        try { coordonneesCache[c.email] = await lireCoordonnees(c.email); }
+        catch (e) { console.warn('Informations illisibles pour ' + c.email + ' :', e.message); }
+    }));
+    filtrerComptes();
+}
 const sansAccents = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function etatContrat(c) {
     if (c.role === 'admin') return 'admin';
@@ -289,7 +305,7 @@ function filtrerComptes() {
     const lignes = [...$('comptes').querySelectorAll('tr')].filter(tr => tr._compte);
     let n = 0;
     lignes.forEach(tr => {
-        const c = tr._compte, f = fichesCache[c.rattache || c.email] || {};
+        const c = tr._compte, f = { ...fichesCache[c.rattache || c.email], ...coordonneesCache[c.rattache || c.email] };
         const texte = sansAccents([c.email, c.agence, c.rattache, c.formule && c.formule.nom, f.contact, f.telephone, f.tva, f.adresse, f.site, f.notes].join(' '));
         const ok = (!q || q.split(/\s+/).every(m => texte.includes(m) || texte.replace(/\s/g, '').includes(m)))
             && correspondFiltre(c, filtre)
@@ -483,7 +499,7 @@ function afficherTraces(d) {
     if (!traces.length) return;
     $('dlg-traces').open = true;
     $('dlg-traces-nb').textContent = traces.length;
-    const PAGES = { espace: 'Espace', agent: 'Agent', statistiques: 'Statistiques', documents: 'Documents', demandes: 'Demandes', connexion: 'Connexion' };
+    const PAGES = { espace: 'Espace', agent: 'Agent', statistiques: 'Statistiques', documents: 'Documents', demandes: 'Demandes', informations: 'Informations', connexion: 'Connexion' };
     const ol = $('dlg-traces-liste');
     ol.innerHTML = '';
     traces.slice().reverse().forEach(t => {
@@ -1246,7 +1262,30 @@ function boutonInvitation(c) {
 
 /* ---------- Fiche agence : tout sur une agence au même endroit ---------- */
 let compteFiche = null;
-const CHAMPS_FICHE = ['contact', 'telephone', 'adresse', 'tva', 'site', 'notes'];
+/** Coordonnées remplies par l'agence : affichées, jamais modifiables ici. */
+function afficherCoordonnees(c, infos, fiche) {
+    const dl = $('fiche-coord'), maj = $('fiche-coord-maj');
+    $('fiche-bloc-coord').hidden = c.role === 'admin';
+    dl.replaceChildren();
+    if (infos === undefined) { maj.textContent = 'Informations indisponibles pour le moment.'; return; }
+    // L'agence n'a encore rien rempli : on montre ce qu'un admin avait noté auparavant
+    const v = infos || fiche || {};
+    [['contact', 'Personne de contact'], ['telephone', 'Téléphone'], ['adresse', 'Adresse'], ['tva', 'N° d\'entreprise / TVA'], ['site', 'Site web']].forEach(([k, nom]) => {
+        const dt = document.createElement('dt'), dd = document.createElement('dd'), texte = String(v[k] || '');
+        const lien = k === 'telephone' && texte ? 'tel:' + texte.replace(/[^\d+]/g, '') : k === 'site' && /^https?:\/\//i.test(texte) ? texte : '';
+        dt.textContent = nom;
+        if (lien) {
+            const a = document.createElement('a');
+            a.href = lien;
+            a.textContent = texte;
+            if (k === 'site') { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+            dd.append(a);
+        } else dd.textContent = texte || '—';
+        dl.append(dt, dd);
+    });
+    maj.textContent = infos ? 'Rempli par ' + (infos.majPar || 'l\'agence') + ' le ' + new Date(infos.maj).toLocaleString('fr-BE') + '.'
+        : 'L\'agence n\'a pas encore rempli ses informations.' + (['contact', 'telephone', 'adresse', 'tva', 'site'].some(k => v[k]) ? ' Ci-dessus : les anciennes coordonnées notées par EuphorIA.' : '');
+}
 function carteFiche(titre, lignes) {
     return '<div class="fiche-carte"><h4>' + titre + '</h4>' + lignes.filter(Boolean).map(l => '<div>' + l + '</div>').join('') + '</div>';
 }
@@ -1266,6 +1305,7 @@ async function ouvrirFiche(c) {
     $('fiche-agents').hidden = c.role === 'admin';
     $('fiche-maj').textContent = '';
     $('fiche-resume').innerHTML = '<p class="muted">Chargement…</p>';
+    $('fiche-bloc-coord').hidden = true;
     $('fiche-demandes').innerHTML = '';
     $('fiche-documents').innerHTML = '';
     $('dlg-fiche').showModal();
@@ -1277,14 +1317,17 @@ async function ouvrirFiche(c) {
         '<span class="pill ' + (a.doubleAuth ? 'pill-ok' : 'pill-attente') + '">' + (a.doubleAuth ? '🔐 2FA active' : '⏳ 2FA à configurer') + '</span>'];
     $('fiche-pills').innerHTML = pills.join(' ');
 
-    const [fiche, hist, docs] = await Promise.all([
+    const [fiche, coord, hist, docs] = await Promise.all([
         lireFiche(c.email).catch(e => { console.warn(e); return null; }),
+        c.role === 'admin' ? null : lireCoordonnees(c.email).catch(e => { console.warn(e); return undefined; }),
         historiquePeriode(30, c.email).catch(() => null),
         c.role === 'admin' ? [] : listerDocuments(c.email).catch(() => null)]);
     if (compteFiche !== c) return;   // une autre fiche a été ouverte entre-temps
     if (fiche === null) toast('Fiche illisible : ajoutez la règle Firestore « fiches ».', 'err', 5000);
-    CHAMPS_FICHE.forEach(k => { f[k].value = (fiche || {})[k] || ''; });
-    if (fiche && fiche.maj) $('fiche-maj').textContent = 'Fiche modifiée le ' + new Date(fiche.maj).toLocaleString('fr-BE') + ' par ' + fiche.majPar;
+    f.notes.value = (fiche || {}).notes || '';
+    if (coord !== undefined) coordonneesCache[c.email] = coord;
+    afficherCoordonnees(c, coord, fiche);
+    if (fiche && fiche.maj) $('fiche-maj').textContent = 'Notes modifiées le ' + new Date(fiche.maj).toLocaleString('fr-BE') + ' par ' + fiche.majPar;
 
     // Résumé
     const agents = Object.entries(c.agents || {}).filter(([, v]) => v && v.actif);
@@ -1370,14 +1413,12 @@ async function enregistrerFicheDialogue(e) {
     e.preventDefault();
     if (!compteFiche) return;
     const f = e.target, btn = $('fiche-ok');
-    const fiche = {};
-    CHAMPS_FICHE.forEach(k => { fiche[k] = f[k].value.trim(); });
     btn.disabled = true;
     try {
-        const r = await enregistrerFiche(compteFiche.email, fiche);
-        fichesCache[compteFiche.email] = r;
-        $('fiche-maj').textContent = 'Fiche modifiée le ' + new Date(r.maj).toLocaleString('fr-BE') + ' par ' + r.majPar;
-        toast('Fiche de ' + (compteFiche.agence || compteFiche.email) + ' enregistrée.');
+        const r = await enregistrerFiche(compteFiche.email, { notes: f.notes.value.trim() });
+        fichesCache[compteFiche.email] = { ...fichesCache[compteFiche.email], ...r };
+        $('fiche-maj').textContent = 'Notes modifiées le ' + new Date(r.maj).toLocaleString('fr-BE') + ' par ' + r.majPar;
+        toast('Notes sur ' + (compteFiche.agence || compteFiche.email) + ' enregistrées.');
         journaliserEtRecharger('fiche', compteFiche.email);
         $('dlg-fiche').close();
     } catch (err) { console.error(err); toast('Enregistrement refusé (règle Firestore « fiches » ?).', 'err', 5000); }

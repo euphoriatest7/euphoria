@@ -1120,6 +1120,11 @@ a#cloche-tout { text-align: center; }
 /* Admin : fiche agence */
 .lien-fiche { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; border-bottom: 1px dashed rgba(148, 163, 184, .5); }
 .lien-fiche:hover, .lien-fiche:focus-visible { color: #a5b4fc; border-bottom-color: #a5b4fc; }
+/* Comptes : un clic n'importe où sur la ligne ouvre la fiche de l'agence */
+.ligne-cliquable { cursor: pointer; transition: background .15s; }
+.ligne-cliquable:hover, .ligne-cliquable:focus-within { background: rgba(96, 165, 250, .08); }
+.nom-agence { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; border-radius: 4px; }
+.nom-agence:focus-visible { outline: 2px solid var(--blue-l); outline-offset: 3px; }
 .dlg-fiche { width: min(820px, calc(100vw - 32px)); }
 .dlg-fiche h2 { margin-bottom: 2px; }
 .fiche-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -1131,6 +1136,16 @@ a#cloche-tout { text-align: center; }
 .fiche-h3 { font-size: 14px; margin: 18px 0 8px; color: #e2e8f0; }
 .fiche-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
 .fiche-champs .fiche-large { grid-column: 1 / -1; }
+#fiche-bloc-coord[hidden] { display: none; }
+.fiche-coord { display: grid; grid-template-columns: minmax(130px, max-content) minmax(0, 1fr); gap: 7px 16px; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(2, 6, 23, .3); font-size: 14px; }
+.fiche-coord dt { color: #94a3b8; }
+.fiche-coord dd { margin: 0; overflow-wrap: anywhere; }
+.fiche-coord a { color: #a5b4fc; }
+#fiche-coord-maj { margin: 6px 0 0; }
+#infos-ok[hidden] { display: none; }
+.info-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.info-champs .fiche-large { grid-column: 1 / -1; }
+@media (max-width: 640px) { .info-champs { grid-template-columns: 1fr; } }
 .fiche-notes { display: grid; gap: 6px; margin-top: 12px; }
 .fiche-listes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .fiche-liste { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 13px; }

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Mes informations | EuphorIA</title>
+    <meta name="description" content="Les coordonnées de votre agence."/>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
+        <section class="welcome">
+            <p class="eyebrow">Mon agence</p>
+            <h1>📇 Mes informations</h1>
+            <p class="lead">Les coordonnées de votre agence. L'équipe EuphorIA peut les lire, mais vous seul pouvez les modifier.</p>
+        </section>
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives.</p>
+        <section class="card panel">
+            <form id="form-infos" class="form-demande" novalidate>
+                <div class="info-champs">
+                    <label>Personne de contact <input name="contact" maxlength="120" autocomplete="name" placeholder="Prénom Nom"></label>
+                    <label>Téléphone <input name="telephone" type="tel" maxlength="40" autocomplete="tel" placeholder="+32 …"></label>
+                    <label class="fiche-large">Adresse <input name="adresse" maxlength="200" autocomplete="street-address" placeholder="Rue, n°, code postal, ville"></label>
+                    <label>N° d'entreprise / TVA <input name="tva" maxlength="40" autocomplete="off" placeholder="BE 0…"></label>
+                    <label>Site web <input name="site" type="url" maxlength="200" autocomplete="url" placeholder="https://…"></label>
+                </div>
+                <p class="hint" id="infos-note" role="status"></p>
+                <div class="dem-actions">
+                    <small class="muted" id="infos-maj"></small>
+                    <button class="btn" type="submit" id="infos-ok" disabled>Enregistrer</button>
+                </div>
+            </form>
+        </section>
+    </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+        <nav class="footer-legal-links" aria-label="Informations légales">
+            <a href="mentions-legales.html">Mentions légales</a>
+            <a href="confidentialite.html">Confidentialité (RGPD)</a>
+            <a href="cookies.html">Cookies</a>
+            <a href="conditions-generales.html">Conditions générales</a>
+        </nav>
+    </div>
+</footer>
+<script type="module" src="js/informations.js"></script>
+</body>
+</html>
