@@ -1376,3 +1376,28 @@ tr.ligne-membre { background: rgba(99, 102, 241, .04); }
     .chat-tete > div { flex-basis: calc(100% - 110px); }
     .chat-fil .bulle { max-width: 88%; }
 }
+
+/* Assistant vocal « Parler à Euphoria » (page agent) */
+.vocal-lancer {
+    display: flex; align-items: center; gap: 16px; width: 100%; margin-bottom: 16px; padding: 16px 18px; text-align: left;
+    border-radius: 16px; border: 1px solid rgba(244, 114, 182, .45); cursor: pointer; color: #fff; font: inherit;
+    background: linear-gradient(110deg, rgba(37, 99, 235, .45), rgba(190, 24, 93, .35)); transition: border-color .2s, transform .2s;
+}
+.vocal-lancer[hidden], .vocal-barre[hidden], .vocal-barre [hidden] { display: none; }
+.vocal-lancer:hover { transform: translateY(-2px); border-color: #f472b6; }
+.vocal-lancer:focus-visible, #conv-micro:focus-visible { outline: 2px solid var(--blue-l); outline-offset: 2px; }
+.vocal-lancer-icone { font-size: 28px; line-height: 1; }
+.vocal-lancer strong { display: block; font-size: 17px; }
+.vocal-lancer small { font-size: 13.5px; color: #cbd5e1; }
+.vocal-barre {
+    --niveau: 0; display: flex; align-items: center; gap: 10px; margin: 0 16px; padding: 8px 10px; flex-shrink: 0;
+    border-radius: 12px; background: rgba(96, 165, 250, .1); border: 1px solid rgba(96, 165, 250, .35); font-size: 13.5px;
+}
+.vocal-texte { flex: 1; min-width: 0; }
+.vocal-barre .btn-small { padding: 6px 10px; white-space: nowrap; }
+.vocal-niveau { width: 12px; height: 12px; margin: 0 4px; border-radius: 50%; flex-shrink: 0; background: #60a5fa; }
+.vocal-barre[data-etat="ecoute"] { border-color: rgba(248, 113, 113, .6); }
+.vocal-barre[data-etat="ecoute"] .vocal-niveau { background: #ef4444; box-shadow: 0 0 0 calc(var(--niveau) * 9px) rgba(239, 68, 68, .35); transition: box-shadow .08s; }
+#conv-micro.actif { background: #dc2626; border-color: #f87171; }
+.chip-principal { color: #fff; background: #2563eb; border-color: #3b82f6; }
+.chip-principal:hover { background: #1d4ed8; }

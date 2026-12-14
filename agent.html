@@ -69,6 +69,10 @@
 
         <section class="card panel" id="actions-panel" hidden>
             <h2>Que souhaitez-vous publier ?</h2>
+            <button class="vocal-lancer" id="vocal-lancer" type="button" hidden>
+                <span class="vocal-lancer-icone" aria-hidden="true">🎙️</span>
+                <span><strong>Parler à Euphoria</strong><small>Dites ce que vous voulez publier, elle s'occupe du reste.</small></span>
+            </button>
             <div class="actions-grid" id="actions-grid"></div>
             <div class="evenements" id="evenements" hidden>
                 <h3><button class="evt-replier" id="evt-replier" type="button" aria-expanded="true" aria-controls="evenements-corps">
@@ -179,6 +183,7 @@
             <h2 id="chat-title">Euphoria</h2>
             <p class="chat-status"><span class="chat-dot"></span> <span id="chat-sub">Votre agent IA</span></p>
         </div>
+        <button class="chat-icon-btn" id="chat-voix" type="button" hidden>🔊</button>
         <button class="chat-icon-btn" id="btn-restart" type="button" hidden aria-label="Recommencer" title="Recommencer">↺</button>
         <button class="chat-icon-btn" id="chat-min" type="button" aria-label="Réduire la conversation" title="Réduire">−</button>
     </header>
@@ -193,11 +198,19 @@
         <span id="conv-piece-nom"></span>
         <button type="button" id="conv-piece-suppr" aria-label="Retirer le fichier" title="Retirer le fichier">✕</button>
     </div>
+    <!-- Assistant vocal : ce que fait Euphoria (écoute, réfléchit, parle) -->
+    <div class="vocal-barre" id="vocal-barre" hidden>
+        <span class="vocal-niveau" aria-hidden="true"></span>
+        <span class="vocal-texte" id="vocal-texte" role="status"></span>
+        <button class="btn-small" id="vocal-fini" type="button">✓ J'ai fini</button>
+        <button class="btn-small" id="vocal-stop" type="button">Arrêter</button>
+    </div>
     <form class="conv-form" id="conv-form" autocomplete="off">
         <input type="file" id="conv-fichier" accept="image/jpeg,image/png,image/webp" hidden/>
         <button class="chat-icon-btn conv-joindre" id="conv-joindre" type="button" hidden aria-label="Joindre une photo" title="Joindre une photo">📎</button>
         <label for="conv-input" class="sr-only">Votre réponse</label>
         <textarea id="conv-input" rows="1" maxlength="600" placeholder="Votre réponse…" disabled></textarea>
+        <button class="chat-icon-btn conv-joindre" id="conv-micro" type="button" hidden aria-label="Parler à Euphoria" title="Parler à Euphoria">🎙️</button>
         <button class="btn conv-send" type="submit" aria-label="Envoyer" disabled>➤</button>
     </form>
     <p class="chat-note">Réponses générées par une intelligence artificielle.</p>

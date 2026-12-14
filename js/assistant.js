@@ -1,0 +1,433 @@
+/* EuphorIA — assistant vocal de l'agent réseaux sociaux (V3)
+   ------------------------------------------------------------------
+   L'agence dit (ou écrit) ce qu'elle veut publier ; l'IA en retire une « demande » (type, avant / après, bien, description…)
+   et le site avance tout seul dans les parcours existants : il répond aux questions déjà réglées et pose les autres.
+
+   Le site envoie : { action: 'assistant', audio?: { base64, type }, texte?, demande, historique, contexte }
+   n8n répond     : { transcription, reponse, commande, demande, consigne, programmeLe, reseaux }
+     commande = 'aucune' | 'envoyer' | 'modifier' | 'publier' | 'programmer' | 'rejeter' | 'recommencer' | 'arreter'
+
+   Publier, programmer et rejeter demandent toujours un clic : une phrase mal comprise ne doit rien publier. */
+import { microPossible, raisonMicro, preparer, ecouter, arreterEcoute, dire, seTaire } from './voix.js';
+
+const TYPES = ['presentation', 'photos', 'sondage', 'video', 'avis', 'evenement'];
+const BANNIERES = ['Nouveau', 'Nouveau (sans prix)', 'Vendu', 'Sans bannière'];
+const COMMANDES = ['envoyer', 'modifier', 'publier', 'programmer', 'rejeter', 'recommencer', 'arreter'];
+
+/** Étapes dont la réponse peut venir de la demande : information utilisée, et texte attendu par n8n pour chaque valeur. */
+const ETAPES = {
+    photos_format: { info: 'avantApres', reponses: [[true, 'Avant / Après'], [false, 'Laisser tel quel']], question: 'Voulez-vous un montage avant après, ou la photo telle quelle ?' },
+    video_source: { info: 'sourceVideo', reponses: [['raccourcir', 'Raccourcir'], ['photo', 'Photo']], question: 'Voulez-vous raccourcir une vidéo, ou en créer une à partir d\'une photo ?' },
+    video_duree: { info: 'duree', reponses: [[15, '15'], [30, '30'], [60, '60']], question: 'Quelle durée : 15, 30 ou 60 secondes ?' },
+    video_effet: { info: 'avantApres', reponses: [[true, 'Avant / Après'], [false, 'Sans']], question: 'Voulez-vous un effet avant après ?' },
+    presentation_id: { info: 'bienId', question: 'Quel est l\'identifiant du bien ?' },
+    presentation_banniere: { info: 'banniere', reponses: BANNIERES.map(b => [b, b]), question: 'Quelle bannière : nouveau, nouveau sans prix, vendu, ou sans bannière ?' },
+    presentation_meubles: { info: 'meubles', reponses: [[true, 'Ajouter des meubles'], [false, 'Laisser tel quel']], question: 'Faut-il ajouter des meubles sur les photos, ou les laisser telles quelles ?' }
+};
+/** Étapes où il faut un fichier : ce qu'on demande avec. */
+const DESCRIPTIONS = {
+    sondage_photo: 'Quel est le prix du bien ? Vous pouvez ajouter la commune et la surface.',
+    avis_photo: 'Donnez-moi le nom des clients et leur commune.',
+    video_lien: 'Avez-vous des instructions pour le montage ? Sinon, dites « envoie ».',
+    defaut: 'Que voulez-vous que je fasse avec cette photo ? Sinon, dites « envoie ».'
+};
+
+const un = (liste, v) => liste.includes(v) ? v : null;
+const vraiFaux = v => v === true || v === false ? v : null;
+const phrase = (v, max) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
+const normerBien = v => { const t = (phrase(v, 40) || '').toUpperCase().replace(/[\s.-]+/g, ''); return /^\d+$/.test(t) ? 'P' + t : t || null; };
+
+/** Ne garde de la réponse de l'IA que des valeurs connues. */
+function assainir(d, clesEvenements) {
+    d = d && typeof d === 'object' ? d : {};
+    return {
+        type: un(TYPES, d.type), avantApres: vraiFaux(d.avantApres), sourceVideo: un(['raccourcir', 'photo'], d.sourceVideo),
+        duree: un([15, 30, 60], Number(d.duree)), bienId: normerBien(d.bienId), banniere: un(BANNIERES, d.banniere), meubles: vraiFaux(d.meubles),
+        evenement: un(clesEvenements, d.evenement), format: un(['photo', 'video'], d.format), description: phrase(d.description, 600)
+    };
+}
+/* Type de publication : on se fie d'abord aux mots prononcés. L'IA a tendance à garder le type précédent. */
+const CHIFFRES = ['zero', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'];
+/** Minuscules, sans accents, sans ce qui est nié (« pas une photo »), chiffres dictés un par un remis en chiffres. */
+function simplifier(texte) {
+    return String(texte || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, '\'')
+        .replace(/\bpas (?:de |d'|une? |la |le |les |ma |mon )*[a-z]+/g, ' ')
+        .replace(new RegExp('\\b(p|pe|bien|numero|' + CHIFFRES.join('|') + ')((?:[\\s.-]+(?:' + CHIFFRES.join('|') + '|\\d)\\b)+)', 'g'),
+            (_, debut, suite) => (CHIFFRES.includes(debut) ? CHIFFRES.indexOf(debut) : debut) + suite.replace(/[a-z]+/g, m => CHIFFRES.indexOf(m)));
+}
+/** Identifiant de bien cité : « P002 », « p 0 0 2 », « p zéro zéro deux », « la villa 002 »… */
+function bienCite(s) {
+    const m = s.match(/(?:^|[^a-z0-9])p[eé]?[\s.-]*(\d(?:[\s.-]*\d){1,5})(?!\d)/) || s.match(/\b(?:bien|villa|maison|appartement|presentation|numero)\s+(?:numero\s+)?[a-z]{0,4}[\s.-]*(0(?:[\s.-]*\d){1,4})(?!\d)/);
+    return m ? 'P' + m[1].replace(/\D/g, '') : null;
+}
+/** Corrige le type renvoyé par l'IA d'après la phrase. enCours = parcours déjà lancé (ou null). Renvoie null s'il n'y a rien à corriger. */
+function typeDit(s, enCours) {
+    if (/\b(sondage|quiz)\b|devine\w* le prix/.test(s)) return 'sondage';
+    if (/felicitation|temoignage|\bavis\b/.test(s) && !/\b(mon|votre|ton|d') ?avis\b|changer? d'avis/.test(s)) return 'avis';
+    if (/\b(videos?|reels?|clip)\b/.test(s)) return 'video';
+    if (/\bpresentations?\b/.test(s)) return 'presentation';
+    if (bienCite(s) && !/avant\W{0,4}apres/.test(s) && (!enCours || enCours === 'photos')) return 'presentation';
+    // « photo » revient souvent dans les descriptions : le mot ne compte que pour commencer.
+    if (!enCours && /\b(photos?|images?)\b|avant\W{0,4}apres/.test(s)) return 'photos';
+    return null;
+}
+const NOMS = { presentation: 'la présentation', photos: 'votre photo', video: 'votre vidéo', sondage: 'votre sondage', avis: 'votre avis client' };
+/** Complète la demande : une information absente (null) n'efface pas ce qu'on savait déjà. */
+function completer(avant, apres) {
+    const r = { ...avant };
+    Object.entries(apres).forEach(([k, v]) => { if (v !== null) r[k] = v; });
+    return r;
+}
+
+/** p : fonctions de la page de l'agent (voir js/agent.js). */
+export function initAssistant(p) {
+    const { $, conv } = p;
+    const a = { actif: false, vocal: false, occupe: false, demande: {}, passes: {}, historique: [], piece: null, question: '', tour: 0, rates: 0 };
+    let son = true;
+    try { son = localStorage.getItem('euphoria-voix') !== '0'; } catch { /* rien */ }
+
+    /* ---------- Affichage ---------- */
+    let etatBarre = 'repos';
+    function afficherEtat(etat) {
+        etatBarre = etat;
+        $('vocal-barre').hidden = etat === 'repos';
+        $('vocal-barre').dataset.etat = etat;
+        $('vocal-texte').textContent = { ecoute: 'J\'écoute… parlez', reflechit: 'Je réfléchis…', parle: 'Euphoria parle…' }[etat] || '';
+        $('vocal-fini').hidden = etat !== 'ecoute';
+        $('conv-micro').classList.toggle('actif', etat === 'ecoute');
+        $('conv-micro').setAttribute('aria-label', etat === 'ecoute' ? 'J\'ai fini de parler' : 'Parler à Euphoria');
+        $('conv-micro').title = $('conv-micro').getAttribute('aria-label');
+    }
+    function afficherSon() {
+        $('chat-voix').textContent = son ? '🔊' : '🔇';
+        $('chat-voix').setAttribute('aria-pressed', String(son));
+        $('chat-voix').title = son ? 'Couper la voix d\'Euphoria' : 'Activer la voix d\'Euphoria';
+        $('chat-voix').setAttribute('aria-label', $('chat-voix').title);
+    }
+
+    /* ---------- Tour de parole ----------
+       « tour » change à chaque nouvelle action : ce qui était en route (écoute, lecture, réponse attendue) est alors abandonné. */
+    function interrompre() {
+        a.tour++;
+        arreterEcoute(false);
+        seTaire();
+        afficherEtat('repos');
+    }
+    function quitterVoix() { interrompre(); a.vocal = false; }
+
+    async function parler(texte, { ecoute = true } = {}) {
+        const t = ++a.tour;
+        a.question = texte;
+        if (!a.vocal) { afficherEtat('repos'); return; }
+        if (son) { afficherEtat('parle'); await dire(texte); }
+        if (t !== a.tour) return;
+        if (ecoute) ecouterPuisRepondre(); else afficherEtat('repos');
+    }
+    /** Bulle + voix. */
+    function repondre(texte, options) {
+        p.bulle('agent', texte);
+        return parler(texte, options);
+    }
+
+    async function ecouterPuisRepondre() {
+        if (conv.occupe || a.occupe || p.bloque()) return;
+        if (document.hidden) return afficherEtat('repos');
+        a.actif = a.vocal = true;
+        seTaire();
+        const t = ++a.tour;
+        if (!microPossible()) { a.vocal = false; p.bulle('agent', raisonMicro(), 'err'); p.ouvrirSaisie(); return; }
+        afficherEtat('ecoute');
+        let enreg = null;
+        try {
+            enreg = await ecouter({ surNiveau: n => $('vocal-barre').style.setProperty('--niveau', n.toFixed(2)) });
+        } catch (e) {
+            if (t !== a.tour) return;
+            quitterVoix();
+            p.bulle('agent', raisonMicro(e), 'err');
+            p.log('Micro indisponible : ' + (e.name || e.message) + '.');
+            p.ouvrirSaisie();
+            return;
+        }
+        if (t !== a.tour) return;
+        if (!enreg) { afficherEtat('repos'); p.toast('Je n\'ai rien entendu : appuyez sur 🎙️ pour reparler.'); return; }
+        await demander({ audio: enreg });
+    }
+
+    async function demander({ audio, texte }) {
+        a.actif = true;
+        const t = ++a.tour;
+        a.occupe = true;
+        // Ce que l'agence a pu corriger à la main dans la description fait foi.
+        if (conv.fichierAttendu && !$('conv-input').disabled) a.demande.description = phrase($('conv-input').value, 600);
+        if (texte) p.bulle('moi', texte);
+        afficherEtat('reflechit');
+        const attente = p.bulle('agent', '', 'typing');
+        attente.innerHTML = '<i></i><i></i><i></i>';
+        let rep;
+        try {
+            rep = await p.appeler({ audio: audio ? { base64: audio.base64, type: audio.type } : null, texte: texte || '', demande: a.demande, historique: a.historique.slice(-10), contexte: decrire() });
+        } catch (e) {
+            if (t !== a.tour) return;
+            quitterVoix();
+            p.bulle('agent', e.code === 'acces-refuse' ? '🔒 ' + e.message + '. Déconnectez-vous puis reconnectez-vous.' : 'Désolée, je n\'arrive pas à répondre pour le moment. Réessayez, ou utilisez les boutons.', 'err');
+            p.log('Assistant : ' + e.message + '.', 'err');
+            return;
+        } finally {
+            a.occupe = false;
+            attente.remove();
+        }
+        if (t !== a.tour || conv.occupe) return;         // l'agence a cliqué ailleurs entre-temps
+        if (!rep || typeof rep.reponse !== 'string') {
+            quitterVoix();
+            p.bulle('agent', 'L\'assistant n\'est pas encore activé. Utilisez les boutons en attendant.', 'err');
+            p.log('Assistant : n8n n\'a pas renvoyé de réponse (branche « assistant » absente du workflow ?).', 'err');
+            return;
+        }
+        if (rep.erreur) {
+            quitterVoix();
+            p.bulle('agent', rep.message || 'Je n\'arrive pas à comprendre la voix pour le moment. Écrivez votre demande, ou utilisez les boutons.', 'err');
+            p.log('Assistant : ' + rep.erreur + '.', rep.message ? '' : 'err');
+            p.ouvrirSaisie();
+            return;
+        }
+        const entendu = audio ? phrase(rep.transcription, 1500) : texte;
+        if (!entendu) {
+            if (++a.rates >= 2) { a.rates = 0; return repondre('Je n\'entends pas bien. Appuyez sur le micro quand vous voulez réessayer, ou écrivez votre demande.', { ecoute: false }); }
+            return repondre('Je n\'ai pas bien entendu. Pouvez-vous répéter ?');
+        }
+        a.rates = 0;
+        if (audio) p.bulle('moi', '🎙️ ' + entendu);
+        p.log('Assistant : « ' + entendu.slice(0, 200) + ' ».');
+        a.historique.push({ role: 'user', texte: entendu.slice(0, 600) }, { role: 'assistant', texte: rep.reponse.slice(0, 400) });
+        await appliquer(rep, entendu);
+    }
+
+    /** Ce que l'IA doit savoir pour comprendre la réponse. */
+    function decrire() {
+        const ap = conv.etat === 'validation' ? p.apercu() : null;
+        return {
+            etat: conv.etat || '', question: a.question.slice(0, 400), choix: [...$('conv-choix').querySelectorAll('.chip')].map(b => b.textContent).slice(0, 12),
+            fichierAttendu: conv.fichierAttendu || '', fichierJoint: !!conv.piece,
+            apercu: ap ? { type: conv.type || '', titre: String(ap.titre || '').slice(0, 200), texte: String(ap.texte || '').slice(0, 1200) } : null,
+            evenements: p.evenements().slice(0, 60).map(e => ({ cle: e.cle, nom: e.nom, date: p.dateIso(e.date) }))
+        };
+    }
+
+    /* ---------- Comprendre la réponse de l'IA ---------- */
+    async function appliquer(rep, entendu) {
+        let reponse = phrase(rep.reponse, 500) || 'D\'accord.';
+        let commande = un(COMMANDES, rep.commande);
+        const nouvelle = assainir(rep.demande, p.evenements().map(e => e.cle));
+
+        // Les mots prononcés passent avant le type renvoyé par l'IA (un événement reste un événement : « une vidéo pour Noël »).
+        const s = simplifier(entendu), enCours = conv.etat ? conv.parcours : null;
+        const dit = typeDit(s, enCours), cite = bienCite(s), typeIA = nouvelle.type;
+        if (cite) nouvelle.bienId = cite;
+        const evenement = dit !== 'presentation' && dit !== 'sondage' && dit !== 'avis'
+            && (enCours === 'evenement' || (typeIA === 'evenement' && a.demande.type !== 'evenement' && !!nouvelle.evenement));
+        if (evenement) {
+            nouvelle.type = 'evenement';
+            if (dit === 'video') nouvelle.format = 'video';
+        } else if (dit) nouvelle.type = dit;
+        const avant = enCours || a.demande.type;
+        if (nouvelle.type && nouvelle.type !== avant) {
+            // Nouveau type : les réponses données pour l'ancien ne comptent plus, sauf si elles viennent d'être redites.
+            if (avant) {
+                if (!/avant\W{0,4}apres/.test(s)) nouvelle.avantApres = null;
+                if (nouvelle.description === a.demande.description) nouvelle.description = null;
+                ['avantApres', 'description'].forEach(k => { delete a.demande[k]; });
+            }
+            if (nouvelle.type === 'video' && !nouvelle.sourceVideo && /\b(photos?|images?)\b/.test(s)) nouvelle.sourceVideo = 'photo';
+            if (nouvelle.type !== typeIA && NOMS[nouvelle.type]) reponse = 'D\'accord, je prépare ' + NOMS[nouvelle.type] + (nouvelle.type === 'presentation' && cite ? ' du bien ' + cite : '') + '.';
+        }
+        p.log('Compris : ' + (nouvelle.type || 'type inconnu') + (typeIA !== nouvelle.type ? ' (l\'IA proposait : ' + (typeIA || 'rien') + ')' : '') + (nouvelle.bienId ? ', bien ' + nouvelle.bienId : '') + '.');
+        // Devant un aperçu, demander clairement autre chose revient à recommencer.
+        if (conv.etat === 'validation' && commande !== 'modifier' && dit && (dit !== enCours && !evenement || (dit === 'presentation' && cite && cite !== conv.donnees.bienId))) commande = 'recommencer';
+
+        if (commande === 'arreter') { quitterVoix(); p.bulle('agent', reponse); return; }
+        if (commande === 'recommencer') {
+            a.demande = nouvelle;
+            a.piece = conv.piece;
+            return lancer(reponse);
+        }
+        if (conv.etat === 'validation' && p.apercu()) return surApercu(commande, rep, reponse);
+        if (!conv.etat) {
+            a.demande = completer(a.demande, nouvelle);
+            return lancer(reponse);
+        }
+
+        // Un parcours est en cours : l'agence change d'avis sur un point déjà réglé → on repart avec la demande corrigée.
+        const change = (nouvelle.type && nouvelle.type !== conv.parcours)
+            || Object.entries(a.passes).some(([etape, valeur]) => { const v = nouvelle[ETAPES[etape].info]; return v !== null && v !== valeur; })
+            || (conv.parcours === 'evenement' && ((nouvelle.evenement && nouvelle.evenement !== conv.donnees.evenement) || (nouvelle.format && nouvelle.format !== conv.donnees.format)));
+        a.demande = completer({ ...a.demande, type: a.demande.type || conv.parcours }, nouvelle);
+        if (change) { a.piece = conv.piece; return lancer(reponse); }
+
+        if (conv.fichierAttendu) {
+            p.remplirSaisie(a.demande.description || '');
+            if (commande === 'envoyer' && conv.piece) return envoyerFichier();
+            return demanderFichier();
+        }
+        const e = ETAPES[conv.etat];
+        if (e && connue(a.demande[e.info])) { p.bulle('agent', reponse); return apresEtape(); }
+        return repondre(reponse);
+    }
+    const connue = v => v !== null && v !== undefined;
+
+    function surApercu(commande, rep, reponse) {
+        const consigne = phrase(rep.consigne, 600);
+        if (commande === 'modifier' && consigne) {
+            conv.prog = false;
+            conv.modif = true;
+            return p.envoyer(consigne);
+        }
+        if (commande === 'programmer') {
+            p.choisirCibles(Array.isArray(rep.reseaux) ? rep.reseaux : []);
+            const d = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rep.programmeLe || '') ? new Date(rep.programmeLe.slice(0, 16)) : null;
+            if (!d || isNaN(d)) { p.demanderDate(); return parler('Quel jour et à quelle heure faut-il publier ?'); }
+            if (d < new Date(Date.now() + 15 * 60000)) { p.demanderDate(); return repondre('Cette date est passée ou trop proche. Quel jour et à quelle heure faut-il publier ?'); }
+            conv.prog = false;
+            p.saisie(false);
+            const quand = p.dateLisible(d.toISOString()), ou = p.ciblesLisibles();
+            p.afficherChoix([
+                { label: '🕒 Programmer : ' + quand, action: () => { p.bulle('moi', '🕒 ' + quand); p.programmerPour(d); } },
+                { label: '📅 Autre date', action: () => { p.demanderDate(); parler('Quel jour et à quelle heure faut-il publier ?'); } },
+                { label: '↩️ Retour', action: p.retourApercu }
+            ]);
+            return repondre('Je programme la publication pour le ' + quand + (ou ? ', sur ' + ou : '') + '. Cliquez sur le bouton pour confirmer.', { ecoute: false });
+        }
+        if (commande === 'publier' || commande === 'rejeter') {
+            if (commande === 'publier') p.choisirCibles(Array.isArray(rep.reseaux) ? rep.reseaux : []);
+            conv.modif = conv.prog = false;
+            p.saisie(false);
+            p.choixApercu();
+            const ou = p.ciblesLisibles();
+            return repondre(commande === 'publier'
+                ? 'Tout est prêt' + (ou ? ' pour ' + ou : '') + '. Cliquez sur « Publier maintenant » pour confirmer.'
+                : 'Cliquez sur « Rejeter » pour confirmer.', { ecoute: false });
+        }
+        return repondre(reponse);
+    }
+
+    /* ---------- Avancer dans les parcours ---------- */
+    async function lancer(reponse) {
+        const d = a.demande;
+        a.passes = {};
+        if (conv.etat) p.quitterParcours();
+        if (!d.type) return repondre(reponse || 'Que voulez-vous publier ?');
+        if (d.type === 'evenement') {
+            if (!d.evenement) {
+                p.afficherChoix(p.evenements().slice(0, 4).map(e => ({ label: e.icone + ' ' + e.nom, action: () => { d.evenement = e.cle; p.bulle('moi', e.icone + ' ' + e.nom); lancer(); } })));
+                return repondre('Pour quel événement ?');
+            }
+            if (!d.format) {
+                p.afficherChoix([['photo', '📸 Photo'], ['video', '🎬 Vidéo']].map(([f, label]) => ({ label, action: () => { d.format = f; p.bulle('moi', label); lancer(); } })));
+                return repondre('Une photo ou une vidéo ?');
+            }
+        }
+        const action = d.type === 'evenement' ? p.actionEvenement(d.evenement, d.format) : p.actionParcours(d.type);
+        if (!action) { a.demande = {}; return repondre('Je ne peux pas encore faire ce type de publication. Que voulez-vous publier ?'); }
+        if (reponse) p.bulle('agent', reponse);
+        afficherEtat('repos');
+        return p.lancerAction(action, true);
+    }
+
+    /** Réponse donnée à une étape, par un clic ou par l'assistant : on la retient. */
+    function noter(etape, texte) {
+        const e = ETAPES[etape];
+        if (!a.actif || !e) return;
+        const trouve = e.reponses ? e.reponses.find(r => r[1] === texte) : [normerBien(texte)];
+        if (trouve) a.demande[e.info] = a.passes[etape] = trouve[0];
+    }
+
+    /** Appelée quand l'agent a répondu : on enchaîne si on connaît déjà la suite, sinon on pose la question.
+        longue = une création vient de se terminer : on ne rouvre pas le micro sans que l'agence le demande. */
+    async function apresEtape(longue, messages) {
+        if (!a.actif) return;
+        if (!conv.etat) {
+            a.demande = {}; a.passes = {}; a.piece = null;
+            return parler((messages || []).at(-1) || 'C\'est fait.', { ecoute: false });
+        }
+        const e = ETAPES[conv.etat];
+        if (e) {
+            const v = a.demande[e.info];
+            if (connue(v) && !(conv.etat in a.passes)) {
+                const r = e.reponses ? e.reponses.find(x => x[0] === v) : [v, v];
+                if (r) return p.envoyer(r[1], e.info === 'duree' ? v + ' secondes' : undefined);
+            }
+            // Réponse refusée par l'agent (ex. bien introuvable) : on l'oublie et on redemande.
+            const refusee = conv.etat in a.passes;
+            if (refusee) { delete a.passes[conv.etat]; a.demande[e.info] = null; }
+            return parler(refusee && (messages || []).length ? messages.at(-1) : e.question);
+        }
+        if (conv.fichierAttendu) {
+            if (a.piece && !!a.piece.video === (conv.fichierAttendu === 'video')) p.remettrePiece(a.piece);
+            a.piece = null;
+            p.remplirSaisie(a.demande.description || '');
+            return demanderFichier();
+        }
+        if (conv.etat === 'validation') {
+            return longue
+                ? parler('Votre publication est prête. Vérifiez-la. Pour la modifier ou la programmer, appuyez sur le micro et dites-le-moi.', { ecoute: false })
+                : parler('Votre publication est prête. Vérifiez-la, puis dites-moi si vous voulez la modifier, la programmer ou la publier.');
+        }
+        return parler((messages || []).at(-1) || 'Je vous écoute.');
+    }
+
+    function demanderFichier() {
+        const video = conv.fichierAttendu === 'video';
+        const d = a.demande.description;
+        if (!conv.piece) {
+            p.ajouterChoix({ label: video ? '📎 Choisir la vidéo' : '📎 Choisir la photo', action: p.choisirFichier });
+            return repondre((d ? 'C\'est noté : « ' + d + ' ». ' : '') + 'Ajoutez ' + (video ? 'votre vidéo' : 'votre photo') + ' avec le bouton 📎.', { ecoute: false });
+        }
+        if (!d) return repondre(DESCRIPTIONS[conv.etat] || DESCRIPTIONS.defaut);
+        p.ajouterChoix({ label: '✓ Envoyer', action: envoyerFichier });
+        return repondre('J\'ai noté : « ' + d + ' ». Je l\'envoie ? Dites oui, ou corrigez-moi.');
+    }
+    function envoyerFichier() {
+        const texte = $('conv-input').value;
+        p.viderSaisie();
+        return p.envoyer(texte);
+    }
+
+    /* ---------- Boutons ---------- */
+    function commencer() {
+        if (conv.occupe || p.bloque()) return;
+        preparer();
+        p.ouvrirChat();
+        if (conv.etat || a.historique.length) return ecouterPuisRepondre();
+        a.actif = a.vocal = true;
+        repondre('Bonjour ! Que voulez-vous publier ? Une présentation de bien, une photo, une vidéo, un sondage ou un avis client ?');
+    }
+    $('vocal-lancer').hidden = false;
+    $('conv-micro').hidden = false;
+    $('chat-voix').hidden = false;
+    afficherSon();
+    $('vocal-lancer').addEventListener('click', commencer);
+    $('conv-micro').addEventListener('click', () => {
+        if (etatBarre === 'ecoute') return arreterEcoute(true);
+        if (conv.occupe || a.occupe) return p.toast('Un instant, je termine.');
+        commencer();
+    });
+    $('vocal-fini').addEventListener('click', () => arreterEcoute(true));
+    $('vocal-stop').addEventListener('click', quitterVoix);
+    $('chat-voix').addEventListener('click', () => {
+        son = !son;
+        try { localStorage.setItem('euphoria-voix', son ? '1' : '0'); } catch { /* rien */ }
+        afficherSon();
+        if (!son) seTaire();
+    });
+    // Page cachée ou quittée : le micro ne reste jamais ouvert. (Sur mobile, choisir une photo cache la page : on reprend ensuite.)
+    document.addEventListener('visibilitychange', () => { if (document.hidden && etatBarre !== 'reflechit') interrompre(); });
+    window.addEventListener('pagehide', quitterVoix);
+
+    return {
+        ecrire: texte => demander({ texte }),
+        interrompre, quitterVoix, noter, apresEtape,
+        enAttente: () => a.occupe,
+        apresFichier: () => { if (a.actif && conv.piece) { a.demande.description = phrase($('conv-input').value, 600); demanderFichier(); } },
+        echec: () => { if (a.actif) quitterVoix(); },
+        oublier: () => { interrompre(); Object.assign(a, { actif: false, vocal: false, demande: {}, passes: {}, historique: [], piece: null, question: '', rates: 0 }); }
+    };
+}

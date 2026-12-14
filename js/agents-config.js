@@ -75,6 +75,8 @@ export const AGENTS = {
         reseauxSociaux: true,
         // Réseaux proposés aux agences (clés Zernio) : 'facebook', 'instagram', 'linkedin'.
         reseauxDisponibles: ['facebook', 'instagram'],
+        // Assistant vocal « Parler à Euphoria » (js/assistant.js) : demande la branche « assistant » dans le workflow n8n.
+        assistantVocal: true,
         // Boutons affichés en haut de la page. « valeur » est le texte envoyé à n8n
         // (il remplace le « start » + menu de Telegram).
         actions: [

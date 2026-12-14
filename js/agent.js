@@ -5,6 +5,7 @@ import { initReseaux, nomReseau } from './reseaux.js';
 import { initTraces, tracer } from './traces.js';
 import { installerCloche } from './cloche.js';
 import { signalerErreur } from './services.js';
+import { initAssistant } from './assistant.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -23,6 +24,7 @@ function bloque() {
 let reseaux = null;          // bloc « Comptes connectés » (agent réseaux sociaux)
 let apercuCourant = null;    // aperçu en attente de validation
 let enCours = false;
+let assistant = null;        // assistant vocal « Parler à Euphoria » (agent.assistantVocal)
 
 /* ---------- Affichage ---------- */
 function toast(texte, type) {
@@ -193,6 +195,7 @@ function ouvrirChat() {
     if (!$('conv-input').disabled) $('conv-input').focus({ preventScroll: true });
 }
 function reduireChat() {
+    if (assistant) assistant.quitterVoix();   // conversation fermée : le micro aussi
     $('conv-panel').hidden = true;
     $('chat-launcher').setAttribute('aria-expanded', 'false');
 }
@@ -226,6 +229,13 @@ function remplirSaisie(texte) {
     ajusterSaisie();
     z.focus({ preventScroll: true });
     z.setSelectionRange(texte.length, texte.length);
+}
+/** Aucun parcours en cours : on peut écrire directement sa demande à l'assistant. */
+function saisieLibre() {
+    if (!assistant) return saisie(false);
+    $('conv-input').disabled = false;
+    $('conv-form').querySelector('.conv-send').disabled = false;
+    $('conv-input').placeholder = 'Dites ou écrivez ce que vous voulez publier…';
 }
 /** La zone de texte grandit avec son contenu (jusqu'à environ 5 lignes). */
 function ajusterSaisie() {
@@ -319,6 +329,7 @@ function traiterReponse(rep, texte) {
         statut('Terminé', 'ok');
         log('Fin de la conversation.', 'ok');
         afficherChoix(['Recommencer']);
+        saisieLibre();
     } else {
         statut('En attente de votre réponse', 'run');
         if (garderActions) saisie(false);
@@ -394,6 +405,7 @@ async function envoyer(texte, affiche) {
     }
     if (!texte && !conv.piece) return;
     if (texte === 'Recommencer') return reinitialiserConv();
+    if (assistant) assistant.interrompre();
     // Un clic sur Publier / Programmer / Rejeter annule une question en cours (consigne ou date).
     if (['Valider', 'Programmer', 'Annuler'].includes(texte)) { conv.modif = false; conv.prog = false; }
     // Réponse à « Quand publier ? » : la date tapée est lue ici, puis on envoie « Programmer ».
@@ -413,6 +425,9 @@ async function envoyer(texte, affiche) {
     }
     if ((texte === 'Valider' || texte === 'Programmer') && apercuCourant && !(await verifierAvantPublication())) return;
     conv.occupe = true;
+    if (assistant) assistant.noter(conv.etat, texte);
+    const demandee = conv.session;
+    let suite = null;            // réponse reçue : l'assistant pourra enchaîner
     afficherChoix([]);
     saisie(false);
     const fichier = conv.piece;
@@ -450,17 +465,13 @@ async function envoyer(texte, affiche) {
         if (texte === 'Modifier') { delete conv.donnees.consigne; delete conv.donnees.apercuActuel; }
         traiterReponse(rep, texte);
         // Création longue (image, vidéo…) : on vient chercher le résultat régulièrement.
+        suite = rep;
         if (rep.attente) await suivre(texte);
     } catch (e) {
         attente.remove();
         // Vidéo non déposée : on la remet en pièce jointe pour pouvoir renvoyer sans la rechoisir.
         if (fichier && fichier.video && !conv.donnees.videoDriveId && /vidéo|Google Drive/.test(e.message)) {
-            conv.piece = fichier;
-            $('conv-piece-video').src = fichier.dataUrl;
-            $('conv-piece-nom').textContent = fichier.nom;
-            $('conv-piece-img').hidden = true;
-            $('conv-piece-video').hidden = false;
-            $('conv-piece').hidden = false;
+            remettrePiece(fichier);
             if (texte && !$('conv-input').value) $('conv-input').value = texte;   // les instructions tapées ne sont pas perdues
             bulle('agent', 'Désolé, la vidéo n\'a pas pu être envoyée (' + e.message + '). Elle est toujours jointe : renvoyez quand vous voulez.', 'err');
             log('Erreur : ' + e.message + '.', 'err');
@@ -475,6 +486,7 @@ async function envoyer(texte, affiche) {
         afficherChoix(['Recommencer']);
     }
     conv.occupe = false;
+    if (assistant) { if (suite && conv.session === demandee) await assistant.apresEtape(!!suite.attente, suite.messages); else if (!suite) assistant.echec(); }
 }
 
 /* ---------- Prévisualisation (ex. présentation d'un bien) ----------
@@ -1238,9 +1250,11 @@ async function verifierAvantPublication() {
     return false;
 }
 
-/** Un bouton (Présentation, Photos…) lance directement une nouvelle conversation. */
-function lancerAction(action) {
+/** Un bouton (Présentation, Photos…) lance directement une nouvelle conversation.
+ *  parAssistant : la demande vient de l'assistant, on garde les messages déjà échangés avec lui. */
+function lancerAction(action, parAssistant) {
     if (conv.occupe || bloque()) return;
+    if (assistant && !parAssistant) assistant.oublier();
     conv.session = nouvelleSession();
     conv.etat = null;
     conv.donnees = { ...(action.donnees || {}) };
@@ -1254,17 +1268,17 @@ function lancerAction(action) {
     attendreFichier(null);
     retirerPiece();
     masquerApercu();
-    $('conv').innerHTML = '';
+    if (!parAssistant) $('conv').innerHTML = '';
     $('btn-restart').hidden = false;
     $('chat-sub').textContent = action.label || action.valeur;
     ouvrirChat();
     document.querySelectorAll('.action-btn, .evt-btn').forEach(b => b.classList.toggle('active', b.dataset.cle === (action.cle || action.valeur)));
     log('Nouvelle demande « ' + action.valeur + ' » (' + session.user.email + ').');
-    envoyer(action.valeur, action.label || action.valeur);
+    return envoyer(action.valeur, parAssistant ? null : action.label || action.valeur);
 }
 
-/** Retour à l'état initial : on choisit à nouveau un bouton. */
-function reinitialiserConv() {
+/** Abandonne le parcours en cours (un aperçu déjà reçu reste dans les brouillons). */
+function quitterParcours() {
     masquerApercu();
     conv.session = null;
     conv.etat = null;
@@ -1278,13 +1292,22 @@ function reinitialiserConv() {
     conv.depuis = 0;
     attendreFichier(null);
     retirerPiece();
-    $('conv').innerHTML = '<li class="conv-vide muted">Choisissez un type de publication pour lancer l\'agent.</li>';
     $('chat-sub').textContent = 'Votre agent IA';
     afficherChoix([]);
-    saisie(false);
-    $('btn-restart').hidden = true;
+    saisieLibre();
     document.querySelectorAll('.action-btn, .evt-btn').forEach(b => b.classList.remove('active'));
     statut('Prêt');
+}
+/** Retour à l'état initial : on choisit à nouveau un bouton. */
+function reinitialiserConv() {
+    if (assistant) assistant.oublier();
+    quitterParcours();
+    $('conv').innerHTML = '';
+    const li = document.createElement('li');
+    li.className = 'conv-vide muted';
+    li.textContent = assistant ? 'Choisissez un type de publication, ou dites à Euphoria ce que vous voulez publier (🎙️).' : 'Choisissez un type de publication pour lancer l\'agent.';
+    $('conv').appendChild(li);
+    $('btn-restart').hidden = true;
 }
 
 function construireActions() {
@@ -1500,6 +1523,7 @@ function ouvrirPublication(h) {
 function reprendreBrouillon() {
     const h = publicationOuverte;
     if (!h || conv.occupe || bloque()) return;
+    if (assistant) assistant.oublier();
     $('dlg-publication').close();
     conv.session = h.session || h.cle;
     conv.etat = 'validation';
@@ -1613,14 +1637,24 @@ async function chargerEvenementsLocaux() {
 }
 
 let minuteurEvenements = null;
+function prochainsEvenements() {
+    return [...(agent.evenements || []), ...evenementsLocaux]
+        .map(e => ({ ...e, ...prochaineDate(e) }))
+        .filter(e => e.jours >= 0 && e.jours <= 366)
+        .sort((a, b) => a.jours - b.jours || (a.local ? -1 : 1));
+}
+function actionEvenement(e, format) {
+    return {
+        valeur: 'Événement', parcours: 'evenement', cle: e.cle + '-' + format, type: format === 'video' ? 'Vidéo' : 'Photos',
+        label: e.icone + ' ' + e.nom + ' · ' + (format === 'video' ? 'vidéo' : 'photo'),
+        donnees: { evenement: e.cle, evenementNom: e.nom, icone: e.icone, format, date: dateIso(e.date), voeux: e.voeux || '', souhait: e.souhait || '', local: !!e.local }
+    };
+}
 function construireEvenements() {
     const liste = $('evenements-liste');
     if (!liste) return;
     liste.innerHTML = '';
-    const tous = [...(agent.evenements || []), ...evenementsLocaux]
-        .map(e => ({ ...e, ...prochaineDate(e) }))
-        .filter(e => e.jours >= 0 && e.jours <= 366)
-        .sort((a, b) => a.jours - b.jours || (a.local ? -1 : 1));
+    const tous = prochainsEvenements();
     const nb = agent.nbEvenements ?? 3;
     const visibles = tousLesEvenements ? tous : tous.slice(0, nb);
     $('evt-tous').hidden = tous.length <= nb;
@@ -1642,17 +1676,13 @@ function construireEvenements() {
         if (e.local) { const t = document.createElement('span'); t.className = 'evt-tag'; t.textContent = '📍 Local'; li.querySelector('strong').appendChild(t); }
         li.querySelector('small').textContent = e.date.toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
             + (e.jours === 0 ? ' · aujourd\'hui' : e.jours === 1 ? ' · demain' : ' · dans ' + e.jours + ' jours');
-        [['photo', '📸 Photo', 'Photos'], ['video', '🎬 Vidéo', 'Vidéo']].forEach(([format, label, type]) => {
+        [['photo', '📸 Photo'], ['video', '🎬 Vidéo']].forEach(([format, label]) => {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'btn-small evt-btn';
             b.dataset.cle = e.cle + '-' + format;
             b.textContent = label;
-            b.addEventListener('click', () => lancerAction({
-                valeur: 'Événement', parcours: 'evenement', cle: e.cle + '-' + format, type,
-                label: e.icone + ' ' + e.nom + ' · ' + (format === 'video' ? 'vidéo' : 'photo'),
-                donnees: { evenement: e.cle, evenementNom: e.nom, icone: e.icone, format, date: dateIso(e.date), voeux: e.voeux || '', souhait: e.souhait || '', local: !!e.local }
-            }));
+            b.addEventListener('click', () => lancerAction(actionEvenement(e, format)));
             li.querySelector('.evt-boutons').appendChild(b);
         });
         if (e.local) {
@@ -1826,6 +1856,15 @@ function retirerPiece() {
     $('conv-fichier').value = '';
     $('conv-piece-video').removeAttribute('src');
 }
+/** Remet un fichier déjà lu en pièce jointe (envoi raté, ou demande corrigée avec l'assistant). */
+function remettrePiece(fichier) {
+    conv.piece = fichier;
+    if (fichier.video) $('conv-piece-video').src = fichier.dataUrl; else $('conv-piece-img').src = fichier.dataUrl;
+    $('conv-piece-nom').textContent = fichier.nom;
+    $('conv-piece-img').hidden = !!fichier.video;
+    $('conv-piece-video').hidden = !fichier.video;
+    $('conv-piece').hidden = false;
+}
 async function compresserPhoto(f) {
     const url = URL.createObjectURL(f);
     try {
@@ -1869,6 +1908,7 @@ async function choisirPhoto() {
         $('conv-piece-video').hidden = !video;
         $('conv-piece').hidden = false;
         $('conv-input').focus({ preventScroll: true });
+        if (assistant) assistant.apresFichier();
     } catch (e) {
         toast(video ? 'Impossible de lire cette vidéo.' : 'Impossible de lire cette photo.', 'err');
         retirerPiece();
@@ -1923,6 +1963,68 @@ async function choixAgentTest() {
     });
     document.querySelector('.agent-actions').after(box);
     log('Tests : ' + sel.options[sel.selectedIndex].textContent + '.');
+}
+
+/* ---------- Assistant vocal « Parler à Euphoria » (voir js/assistant.js) ---------- */
+/** Envoie ce que l'agence a dit ou écrit ; n8n transcrit, comprend et renvoie la demande. */
+async function appelerAssistant(corps) {
+    if (APERCU || !agent.webhookUrl) return (await import('./assistant-simule.js')).repondre(corps);
+    const ctrl = new AbortController();
+    const minuteur = setTimeout(() => ctrl.abort(), DELAI_MAX);
+    try {
+        const r = await fetch(agent.webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'assistant', agent: cle, ...corps, agence: session.compte.agence || '', email: session.user.email,
+                idToken: await jetonId(), source: 'espace-euphoria', date: new Date().toISOString()
+            }),
+            signal: ctrl.signal
+        });
+        if (!r.ok) throw await erreurN8n(r);
+        return await r.json();
+    } catch (e) {
+        if (e.name === 'AbortError') throw new Error('n8n n\'a pas répondu à temps');
+        throw e;
+    } finally {
+        clearTimeout(minuteur);
+    }
+}
+function demarrerAssistant() {
+    assistant = initAssistant({
+        $, conv, bulle, toast, log, bloque, envoyer, lancerAction, quitterParcours, programmerPour, demanderDate, dateLisible, dateIso, remettrePiece, ouvrirChat, afficherChoix, remplirSaisie, saisie,
+        appeler: appelerAssistant,
+        apercu: () => apercuCourant,
+        evenements: prochainsEvenements,
+        actionEvenement: (cleEvt, format) => { const e = prochainsEvenements().find(x => x.cle === cleEvt); return e && actionEvenement(e, format); },
+        actionParcours: parcours => (agent.actions || []).find(x => x.parcours === parcours),
+        choisirFichier: () => $('conv-fichier').click(),
+        viderSaisie: () => { $('conv-input').value = ''; ajusterSaisie(); },
+        ouvrirSaisie: () => { if (!conv.etat) saisieLibre(); },
+        ajouterChoix: c => {
+            // Bouton principal en premier, sans doublon ; les exemples proposés par l'agent restent derrière.
+            const box = $('conv-choix');
+            box.querySelectorAll('.chip-principal').forEach(b => b.remove());
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'chip chip-principal';
+            b.textContent = c.label;
+            b.addEventListener('click', c.action);
+            box.prepend(b);
+        },
+        choixApercu: () => afficherChoix(ACTIONS_APERCU),
+        retourApercu: annulerProgrammation,
+        ciblesLisibles: () => listeFr([...(cibles || [])].map(nomReseau)),
+        /** Réseaux cités par l'agence : on coche ceux qui sont connectés. Aucun cité : on ne touche à rien. */
+        choisirCibles: liste => {
+            const ok = reseauxConnectes().filter(r => liste.includes(r));
+            if (!ok.length) return;
+            cibles = new Set(ok);
+            ciblesModifiees = true;
+            majValidation();
+        }
+    });
+    reinitialiserConv();
 }
 
 /* ---------- Démarrage ---------- */
@@ -2054,13 +2156,22 @@ async function init() {
         $('conv-joindre').addEventListener('click', () => $('conv-fichier').click());
         $('conv-fichier').addEventListener('change', choisirPhoto);
         $('conv-piece-suppr').addEventListener('click', retirerPiece);
-        $('conv-form').addEventListener('submit', e => { e.preventDefault(); envoyer($('conv-input').value); $('conv-input').value = ''; ajusterSaisie(); });
+        $('conv-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const texte = $('conv-input').value.trim();
+            if (assistant && assistant.enAttente()) return;        // l'assistant répond : on garde le texte tapé
+            $('conv-input').value = '';
+            ajusterSaisie();
+            // Pas de parcours en cours : le message s'adresse à l'assistant.
+            if (assistant && !conv.etat && !conv.occupe) { if (texte && !bloque()) assistant.ecrire(texte); } else envoyer(texte);
+        });
         // Entrée = envoyer ; Maj + Entrée = retour à la ligne.
         $('conv-input').addEventListener('keydown', e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('conv-form').requestSubmit(); }
         });
         $('conv-input').addEventListener('input', ajusterSaisie);
         $('btn-clear').addEventListener('click', () => { $('journal').innerHTML = ''; });
+        if (agent.assistantVocal && !session.vue) demarrerAssistant();
         document.body.classList.remove('loading');
         return;
     }
