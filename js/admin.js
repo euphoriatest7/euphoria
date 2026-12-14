@@ -831,9 +831,11 @@ function afficherErreurs() {
         const li = document.createElement('li');
         li.className = 'err-item' + (e.vu ? ' vue' : '');
         const agentNom = (CATALOGUE.find(a => a.cle === e.agent) || { nom: e.agent || 'Agent' }).nom;
+        // Dernières actions : liste attendue
+        const traces = Array.isArray(e.traces) ? e.traces.filter(Boolean) : [];
         li.innerHTML = '<div class="err-tete"><span class="err-quand"></span><button type="button" class="lien-fiche"></button><small class="muted"></small><span class="err-actions"></span></div>'
             + '<div class="err-message"></div>'
-            + (e.traces && e.traces.length ? '<details><summary>🧭 Ses ' + e.traces.length + ' dernières actions</summary><ol class="traces-liste"></ol></details>' : '');
+            + (traces.length ? '<details><summary>🧭 Ses ' + traces.length + ' dernières actions</summary><ol class="traces-liste"></ol></details>' : '');
         li.querySelector('.err-quand').textContent = dateHeure(e.quand);
         const bf = li.querySelector('.lien-fiche'), c = comptesCache.find(x => x.email === (e.compte || e.email));
         bf.textContent = e.agence || e.compte || e.email;
@@ -842,7 +844,7 @@ function afficherErreurs() {
         li.querySelector('small').textContent = [agentNom, NOMS_ETAPES[e.etape] || e.etape, e.email !== e.compte ? e.email : '', admin ? '(test admin)' : ''].filter(Boolean).join(' · ');
         li.querySelector('.err-message').textContent = (e.code ? '[' + e.code + '] ' : '') + e.message;
         const ol = li.querySelector('.traces-liste');
-        if (ol) e.traces.slice().reverse().forEach(t => { const x = document.createElement('li'); if (t.niveau === 'err') x.className = 'err'; x.textContent = new Date(t.t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ' + t.page + ' · ' + t.texte; ol.appendChild(x); });
+        if (ol) traces.slice().reverse().forEach(t => { const x = document.createElement('li'); if (t.niveau === 'err') x.className = 'err'; x.textContent = new Date(t.t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ' + t.page + ' · ' + t.texte; ol.appendChild(x); });
         const acts = li.querySelector('.err-actions');
         if (!e.vu) {
             const b = document.createElement('button');
@@ -1254,7 +1256,7 @@ async function ouvrirFiche(c) {
         agents.length ? agents.map(([k, v]) => nomAgent(k) + (v.fin ? (new Date(v.fin + 'T23:59:59') < new Date() ? ' <small class="fiche-expire">⚠️ expiré le ' : ' <small class="muted">jusqu\'au ') + new Date(v.fin).toLocaleDateString('fr-BE') + '</small>' : ' <small class="muted">sans fin</small>')).join('<br>') : '<span class="muted">Aucun agent actif</span>'];
     const activite = [
         '🕒 Dernière connexion : <strong>' + depuis(a.derniereConnexion) + '</strong>',
-        a.nbConnexions ? a.nbConnexions + ' connexion(s) au total' : '',
+        Number(a.nbConnexions) > 0 ? Number(a.nbConnexions) + ' connexion(s) au total' : '',
         a.publications != null ? a.publications + ' publication(s) · ' + a.brouillons + ' brouillon(s) au total' : ''];
     let pub = ['<span class="muted">Indisponible</span>'];
     if (hist) {
