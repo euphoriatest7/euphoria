@@ -33,6 +33,38 @@
             </button>
         </div>
 
+        <!-- Double authentification : code à 6 chiffres -->
+        <form class="mfa-etape" id="etape-code" hidden novalidate>
+            <h2>🔑 Code de vérification</h2>
+            <p class="mfa-aide">Ouvrez votre application d'authentification (Google Authenticator, Microsoft Authenticator…) et saisissez le code à 6 chiffres affiché pour <strong>EuphorIA</strong>.</p>
+            <input class="mfa-code" id="code-connexion" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" placeholder="123456" aria-label="Code à 6 chiffres" required/>
+            <button class="btn" type="submit">Valider</button>
+            <button class="btn-lien" type="button" data-annuler>Annuler</button>
+        </form>
+
+        <!-- Double authentification : première installation -->
+        <form class="mfa-etape" id="etape-inscription" hidden novalidate>
+            <h2>🛡️ Sécurisez votre compte</h2>
+            <p class="mfa-aide">La double authentification est obligatoire. À faire une seule fois :</p>
+            <ol class="mfa-liste">
+                <li>Installez une application d'authentification sur votre téléphone : <strong>Google Authenticator</strong> ou <strong>Microsoft Authenticator</strong> (gratuites).</li>
+                <li>Dans l'application, ajoutez un compte et <strong>scannez ce QR code</strong> :</li>
+            </ol>
+            <div class="mfa-qr" id="mfa-qr" aria-label="QR code à scanner"></div>
+            <details class="mfa-cle">
+                <summary>Impossible de scanner ? Saisir la clé à la main</summary>
+                <p>Clé : <code id="mfa-cle"></code> <button class="btn-small" type="button" id="mfa-copier">Copier</button></p>
+                <p class="mfa-aide">Compte : <span id="mfa-email"></span> · type « basé sur le temps ».</p>
+            </details>
+            <ol class="mfa-liste" start="3">
+                <li>Saisissez le code à 6 chiffres que l'application affiche :</li>
+            </ol>
+            <input class="mfa-code" id="code-inscription" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" placeholder="123456" aria-label="Code à 6 chiffres" required/>
+            <button class="btn" type="submit">Activer la double authentification</button>
+            <button class="btn-lien" type="button" data-annuler>Annuler</button>
+        </form>
+
+        <p class="login-ok" id="login-ok" role="status" hidden></p>
         <p class="login-wait" id="login-wait" hidden>Connexion en cours… terminez dans la fenêtre qui s'est ouverte.</p>
         <p class="login-error" id="login-error" role="alert" hidden></p>
 
@@ -62,6 +94,7 @@
         </nav>
     </div>
 </footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 <script type="module" src="js/connexion.js"></script>
 </body>
 </html>

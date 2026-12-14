@@ -21,5 +21,9 @@ export const firebaseConfig = {
 // pour le réactiver, écrire ['google', 'microsoft'].
 export const FOURNISSEURS = ['google'];
 
+// Google Apps Script qui envoie un e-mail à l'admin à chaque nouvelle demande d'agence
+// (adresse « /exec » de l'application web publiée ; vide = pas d'e-mail, la demande reste dans l'admin).
+export const NOTIFICATIONS_URL = 'https://script.google.com/macros/s/AKfycbwxxlXAs_wt5rGoMxLpJpc0BDTkKU-9uKva472E5DhfQSx68TCv3Kx_2oz82o529fBo7Q/exec';
+
 // Adresse affichée pour le support et le contact.
 export const CONTACT_EMAIL = 'goran_walravens@outlook.com';

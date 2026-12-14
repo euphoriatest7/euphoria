@@ -10,6 +10,30 @@
     <link rel="stylesheet" href="css/legal.css"/>
 </head>
 <body class="loading">
+<!-- Historique : brouillons et publications -->
+<button class="historique-ouvrir" id="historique-ouvrir" type="button" hidden aria-controls="historique" aria-expanded="false" title="Mes publications">📚<span>Historique</span></button>
+<aside class="historique" id="historique" hidden aria-label="Mes publications">
+    <div class="hist-tete">
+        <h2>📚 Mes publications</h2>
+        <button class="chat-icon-btn" id="historique-fermer" type="button" aria-label="Fermer l'historique" title="Fermer">✕</button>
+    </div>
+    <label class="hist-option">
+        <input type="checkbox" id="hist-7jours">
+        <span class="hist-interrupteur" aria-hidden="true"></span>
+        <span>Garder seulement les 7 derniers jours<small>Les éléments plus anciens sont supprimés automatiquement.</small></span>
+    </label>
+    <section class="hist-groupe">
+        <div class="hist-titre"><h3>📝 Brouillons <span class="hist-nb" id="hist-nb-brouillons">0</span></h3>
+            <button class="hist-suppr" id="hist-suppr-brouillons" type="button" hidden>Tout supprimer</button></div>
+        <ul class="hist-liste" id="hist-brouillons"></ul>
+    </section>
+    <section class="hist-groupe">
+        <div class="hist-titre"><h3>✅ Publications <span class="hist-nb" id="hist-nb-publications">0</span></h3>
+            <button class="hist-suppr" id="hist-suppr-publications" type="button" hidden>Tout supprimer</button></div>
+        <ul class="hist-liste" id="hist-publications"></ul>
+    </section>
+</aside>
+
 <div class="wrap">
     <header class="top">
         <a class="brand" href="index.html">Euphor<span>IA</span></a>
@@ -37,7 +61,95 @@
             <span class="agent-status" id="agent-status">Prêt</span>
         </div>
 
-        <section class="card panel">
+        <section class="card panel reseaux-panel" id="reseaux-panel" hidden aria-labelledby="reseaux-title">
+            <h2 id="reseaux-title">Comptes connectés</h2>
+            <p class="hint reseaux-intro">Connectez les réseaux sur lesquels l'agent pourra publier. Chaque réseau se connecte séparément, sur sa page officielle.</p>
+            <ul class="reseaux-liste" id="reseaux-liste"></ul>
+        </section>
+
+        <section class="card panel" id="actions-panel" hidden>
+            <h2>Que souhaitez-vous publier ?</h2>
+            <div class="actions-grid" id="actions-grid"></div>
+            <div class="evenements" id="evenements" hidden>
+                <h3><button class="evt-replier" id="evt-replier" type="button" aria-expanded="true" aria-controls="evenements-corps">
+                    <span>📅 Événements à venir</span><span class="evt-prochain" id="evt-prochain"></span><span class="evt-chevron" aria-hidden="true">⌄</span>
+                </button></h3>
+                <div class="evenements-corps" id="evenements-corps">
+                    <p class="hint">Envoyez une photo du bien : l'agent l'habille aux couleurs de l'événement (photo ou vidéo).</p>
+                    <ul class="evenements-liste" id="evenements-liste"></ul>
+                    <div class="evt-actions">
+                        <button class="btn-small" id="evt-tous" type="button" hidden>Voir tous les événements</button>
+                        <button class="btn-small" id="evt-locaux" type="button">📍 Ajouter des événements locaux</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card panel apercu-panel" id="apercu-panel" hidden aria-labelledby="apercu-title">
+            <div class="panel-head">
+                <h2 id="apercu-title">Prévisualisation</h2>
+                <span class="apercu-version" id="apercu-version"></span>
+                <span class="apercu-statut" id="apercu-statut">À valider</span>
+            </div>
+            <div class="apercu-onglets" role="tablist" aria-label="Aperçu par réseau">
+                <button type="button" role="tab" id="onglet-facebook" data-vue="facebook" aria-controls="post-facebook" aria-selected="true">Facebook</button>
+                <button type="button" role="tab" id="onglet-instagram" data-vue="instagram" aria-controls="post-instagram" aria-selected="false" tabindex="-1">Instagram</button>
+            </div>
+            <!-- Aperçu Facebook : texte au-dessus, photos en grille -->
+            <article class="post post-fb" id="post-facebook" role="tabpanel" aria-labelledby="onglet-facebook">
+                <header class="post-head">
+                    <div class="post-avatar" id="post-avatar" aria-hidden="true">A</div>
+                    <div>
+                        <strong id="post-agence">Votre agence</strong>
+                        <small>À l'instant · 🌐</small>
+                    </div>
+                </header>
+                <div class="post-body">
+                    <h3 id="post-titre"></h3>
+                    <p id="post-texte"></p>
+                </div>
+                <div class="post-media" id="post-media"></div>
+                <div class="post-sondage" id="post-sondage" hidden></div>
+                <div class="fb-actions" aria-hidden="true"><span>👍 J'aime</span><span>💬 Commenter</span><span>↗️ Partager</span></div>
+            </article>
+            <!-- Aperçu Instagram : photo carrée en carrousel, légende en dessous -->
+            <article class="post post-ig" id="post-instagram" role="tabpanel" aria-labelledby="onglet-instagram" hidden>
+                <header class="ig-head">
+                    <div class="ig-avatar" aria-hidden="true"><span id="ig-avatar">A</span></div>
+                    <strong id="ig-compte">votre.agence</strong>
+                    <span class="ig-options" aria-hidden="true">•••</span>
+                </header>
+                <div class="ig-media" id="ig-media"></div>
+                <div class="ig-actions" aria-hidden="true">
+                    <span class="ig-icones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.5-4.6-9.3-9.1C1.4 7.8 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.3 4.3 6.7-1.8 4.5-9.3 9.1-9.3 9.1z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 16.8A9 9 0 1 0 17 20.5l4.5 1.2z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 3 9.2 10.1M22 3l-7 18-3.4-8.6L3 9z"/></svg></span>
+                    <span class="ig-points" id="ig-points"></span>
+                    <span class="ig-icones droite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5.5L5 21V3h14z"/></svg></span>
+                </div>
+                <div class="ig-legende-bloc">
+                    <p class="ig-legende replie" id="ig-legende"><strong id="ig-compte-legende">votre.agence</strong> <span id="ig-texte"></span></p>
+                    <button class="ig-plus" id="ig-plus" type="button" hidden>plus</button>
+                    <small class="ig-date">À l'instant</small>
+                </div>
+            </article>
+            <div class="apercu-infos">
+                <div class="post-contenu" id="post-contenu" hidden></div>
+                <p class="post-reseaux" id="post-reseaux"></p>
+            </div>
+            <div class="apercu-actions" id="apercu-actions">
+                <fieldset class="cibles">
+                    <legend>Publier sur</legend>
+                    <div class="cibles-liste" id="cibles-liste"></div>
+                </fieldset>
+                <button class="btn" id="btn-valider" type="button">✓ Publier maintenant</button>
+                <button class="btn-small" id="btn-modifier" type="button">✏️ Modifier</button>
+                <button class="btn-small" id="btn-programmer" type="button">🕒 Programmer</button>
+                <button class="btn-small btn-rejeter" id="btn-annuler" type="button">✕ Rejeter</button>
+                <p class="apercu-bloque" id="apercu-bloque" hidden></p>
+            </div>
+        </section>
+
+
+        <section class="card panel" id="pipeline-panel">
             <h2>Étapes de l'agent</h2>
             <ol class="pipeline" id="pipeline"></ol>
         </section>
@@ -55,6 +167,141 @@
     </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- Euphoria : bulle de conversation avec l'agent (comme sur la démo) -->
+<button class="chat-launcher" id="chat-launcher" type="button" hidden aria-controls="conv-panel" aria-expanded="false" aria-label="Ouvrir la conversation avec Euphoria">
+    <span aria-hidden="true">E</span>
+    <span class="chat-badge" id="chat-badge" hidden>1</span>
+</button>
+<section class="card chat" id="conv-panel" hidden role="dialog" aria-labelledby="chat-title">
+    <header class="chat-head">
+        <div class="chat-avatar" aria-hidden="true">E</div>
+        <div class="chat-id">
+            <h2 id="chat-title">Euphoria</h2>
+            <p class="chat-status"><span class="chat-dot"></span> <span id="chat-sub">Votre agent IA</span></p>
+        </div>
+        <button class="chat-icon-btn" id="btn-restart" type="button" hidden aria-label="Recommencer" title="Recommencer">↺</button>
+        <button class="chat-icon-btn" id="chat-min" type="button" aria-label="Réduire la conversation" title="Réduire">−</button>
+    </header>
+    <ol class="conv" id="conv" aria-live="polite">
+        <li class="conv-vide muted">Choisissez un type de publication pour lancer l'agent.</li>
+    </ol>
+    <div class="conv-cibles" id="conv-cibles" hidden></div>
+    <div class="conv-choix" id="conv-choix"></div>
+    <div class="conv-piece" id="conv-piece" hidden>
+        <img id="conv-piece-img" alt="Photo jointe"/>
+        <video id="conv-piece-video" muted playsinline preload="metadata" hidden></video>
+        <span id="conv-piece-nom"></span>
+        <button type="button" id="conv-piece-suppr" aria-label="Retirer le fichier" title="Retirer le fichier">✕</button>
+    </div>
+    <form class="conv-form" id="conv-form" autocomplete="off">
+        <input type="file" id="conv-fichier" accept="image/jpeg,image/png,image/webp" hidden/>
+        <button class="chat-icon-btn conv-joindre" id="conv-joindre" type="button" hidden aria-label="Joindre une photo" title="Joindre une photo">📎</button>
+        <label for="conv-input" class="sr-only">Votre réponse</label>
+        <textarea id="conv-input" rows="1" maxlength="600" placeholder="Votre réponse…" disabled></textarea>
+        <button class="btn conv-send" type="submit" aria-label="Envoyer" disabled>➤</button>
+    </form>
+    <p class="chat-note">Réponses générées par une intelligence artificielle.</p>
+</section>
+
+<!-- Événements locaux : recherche par l'IA selon la commune de l'agence -->
+<dialog class="dlg dlg-evenements" id="dlg-evenements" aria-labelledby="dlg-evenements-titre">
+    <form method="dialog" id="form-evenements">
+        <h2 id="dlg-evenements-titre">📍 Événements locaux</h2>
+        <p class="hint">Carnaval, ducasse, braderie, festival, marché de Noël… L'IA cherche sur le web les événements de votre commune et des environs pour les 12 prochains mois.</p>
+        <label for="evt-lieu">Où se trouve votre agence ?</label>
+        <div class="evt-recherche">
+            <input id="evt-lieu" type="text" maxlength="80" placeholder="Ex. : Tournai" autocomplete="address-level2"/>
+            <button class="btn" id="evt-chercher" type="button">Chercher</button>
+        </div>
+        <p class="evt-etat" id="evt-etat" aria-live="polite"></p>
+        <ul class="evt-resultats" id="evt-resultats"></ul>
+        <div class="dlg-actions">
+            <button class="btn-small" value="annuler" type="submit" formnovalidate>Fermer</button>
+            <button class="btn" id="evt-ajouter" type="button" disabled>Ajouter</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Détail d'une publication de l'historique -->
+<dialog class="dlg dlg-publication" id="dlg-publication" aria-labelledby="pub-titre">
+    <form method="dialog">
+        <div class="pub-tete">
+            <h2 id="pub-titre"></h2>
+            <span class="hist-statut" id="pub-statut"></span>
+        </div>
+        <p class="hint" id="pub-date"></p>
+        <article class="post">
+            <div class="post-media" id="pub-media"></div>
+            <div class="post-body"><p id="pub-texte"></p><p class="post-reseaux" id="pub-reseaux"></p></div>
+        </article>
+        <div class="dlg-actions">
+            <button class="btn-small btn-rejeter" id="pub-supprimer" type="button">🗑️ Supprimer</button>
+            <button class="btn-small" value="fermer" type="submit">Fermer</button>
+            <button class="btn" id="pub-reprendre" type="button" hidden>↩️ Reprendre</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Confirmation avant suppression -->
+<dialog class="dlg dlg-confirmer" id="dlg-confirmer" aria-labelledby="confirmer-titre" role="alertdialog">
+    <form method="dialog">
+        <h2 id="confirmer-titre">⚠️ Êtes-vous sûr ?</h2>
+        <p id="confirmer-texte"></p>
+        <div class="dlg-actions">
+            <button class="btn-small" value="annuler" type="submit" autofocus>Annuler</button>
+            <button class="btn btn-danger" value="ok" type="submit">Oui, supprimer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Photo en grand (clic sur une image de l'aperçu) -->
+<dialog class="dlg dlg-image" id="dlg-image" aria-label="Photo en grand">
+    <form method="dialog">
+        <div class="dlg-image-scene">
+            <button class="dlg-image-nav precedente" id="dlg-image-prec" type="button" aria-label="Photo précédente" title="Précédente (←)">‹</button>
+            <img id="dlg-image-img" alt=""/>
+            <button class="dlg-image-nav suivante" id="dlg-image-suiv" type="button" aria-label="Photo suivante" title="Suivante (→)">›</button>
+        </div>
+        <p class="dlg-image-compteur" id="dlg-image-compteur" aria-live="polite"></p>
+        <p class="dlg-image-legende" id="dlg-image-legende"></p>
+        <div class="dlg-actions"><button class="btn-small" type="submit">Fermer</button></div>
+    </form>
+</dialog>
+
+<!-- Modifier la publication -->
+<dialog class="dlg" id="dlg-modifier" aria-labelledby="dlg-modifier-titre">
+    <form method="dialog" id="form-modifier">
+        <h2 id="dlg-modifier-titre">Modifier la publication</h2>
+        <label>Titre
+            <input id="edit-titre" type="text" maxlength="150"/>
+        </label>
+        <label>Texte de la publication
+            <textarea id="edit-texte" rows="9" maxlength="2200" required></textarea>
+        </label>
+        <p class="hint"><span id="edit-compteur">0</span> / 2 200 caractères (limite d'Instagram).</p>
+        <div class="dlg-actions">
+            <button class="btn-small" value="annuler" type="submit" formnovalidate>Annuler</button>
+            <button class="btn" value="ok" type="submit">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Programmer la publication -->
+<dialog class="dlg" id="dlg-programmer" aria-labelledby="dlg-programmer-titre">
+    <form method="dialog" id="form-programmer">
+        <h2 id="dlg-programmer-titre">Programmer la publication</h2>
+        <div class="raccourcis" id="raccourcis"></div>
+        <label>Date et heure (heure de Bruxelles)
+            <input id="prog-date" type="datetime-local" required/>
+        </label>
+        <p class="hint" id="prog-aide"></p>
+        <div class="dlg-actions">
+            <button class="btn-small" value="annuler" type="submit" formnovalidate>Annuler</button>
+            <button class="btn" value="ok" type="submit">Programmer</button>
+        </div>
+    </form>
+</dialog>
+
 <footer class="demo-footer">
     <div class="footer-legal">
         <span>© 2026 EuphorIA — Tournai, Belgique.</span>
