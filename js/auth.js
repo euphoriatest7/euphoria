@@ -90,7 +90,10 @@ const MESSAGES = {
     'auth/invalid-verification-code': 'Code incorrect. Vérifiez le code affiché dans votre application (il change toutes les 30 secondes) et réessayez.',
     'auth/missing-code': 'Saisissez le code à 6 chiffres de votre application.',
     'auth/requires-recent-login': 'Votre connexion date un peu : reconnectez-vous pour configurer la double authentification.',
-    'auth/unverified-email': 'Votre adresse e-mail doit d\'abord être confirmée. Cliquez sur le lien reçu par e-mail, puis reconnectez-vous.',
+    'auth/unverified-email': 'Dernière étape : confirmez votre adresse. Cliquez sur le lien que nous venons de vous envoyer par e-mail (regardez aussi dans les indésirables), puis reconnectez-vous ici. C\'est à faire une seule fois.',
+    'confirmation-impossible': 'L\'e-mail de confirmation n\'a pas pu être envoyé. Réessayez dans quelques minutes.',
+    'sans-email': 'Microsoft ne nous a pas transmis votre adresse e-mail. Contactez-nous, ou demandez à votre service informatique de vérifier l\'adresse e-mail de votre compte.',
+    'auth/operation-not-allowed': 'Ce mode de connexion n\'est pas encore activé. Utilisez l\'autre bouton ou contactez-nous.',
     'auth/totp-challenge-timeout': 'Le délai est dépassé. Reconnectez-vous pour recevoir une nouvelle demande de code.',
     'auth/invalid-multi-factor-session': 'Le délai est dépassé. Reconnectez-vous pour recevoir une nouvelle demande de code.'
 };
@@ -121,6 +124,15 @@ async function secondFacteurOk(user) {
 }
 async function apresConnexion(user) {
     const { auth, A } = await firebase();
+    if (!user.email) { await A.signOut(auth); throw erreurCode('sans-email'); }
+    // Microsoft : Firebase demande de confirmer l'adresse une fois (lien reçu par e-mail) avant d'ouvrir l'accès
+    if (!user.emailVerified) {
+        let code = 'auth/unverified-email';
+        try { await A.sendEmailVerification(user); }
+        catch (e) { console.warn('E-mail de confirmation non envoyé :', e.code); if (e.code !== 'auth/too-many-requests') code = 'confirmation-impossible'; }
+        await A.signOut(auth);
+        throw erreurCode(code);
+    }
     const compte = await lireCompte(user.email);
     if (!compte) { await A.signOut(auth); throw erreurCode('acces'); }
     // Compte autorisé mais pas encore de double authentification : on l'installe maintenant.
@@ -176,10 +188,6 @@ export async function preparerDoubleAuth() {
     const { auth, A } = await firebase();
     const user = auth.currentUser;
     if (!user) throw erreurCode('auth/requires-recent-login');
-    if (!user.emailVerified) {
-        try { await A.sendEmailVerification(user); } catch { /* déjà envoyé récemment */ }
-        throw erreurCode('auth/unverified-email');
-    }
     secretTotp = await A.TotpMultiFactorGenerator.generateSecret(await A.multiFactor(user).getSession());
     return { uri: secretTotp.generateQrCodeUrl(user.email, 'EuphorIA'), cle: secretTotp.secretKey, email: user.email };
 }

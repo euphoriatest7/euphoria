@@ -17,9 +17,9 @@ export const firebaseConfig = {
 };
 
 // Fournisseurs de connexion affichés sur connexion.html : 'google', 'microsoft'.
-// Microsoft est désactivé tant que l'application Azure n'est pas créée :
-// pour le réactiver, écrire ['google', 'microsoft'].
-export const FOURNISSEURS = ['google'];
+// Microsoft demande une application Microsoft Entra reliée à Firebase (Authentication → Méthode de connexion → Microsoft).
+// Pour retirer un bouton, enlever son nom de la liste.
+export const FOURNISSEURS = ['google', 'microsoft'];
 
 // Google Apps Script qui envoie un e-mail à l'admin à chaque nouvelle demande d'agence
 // (adresse « /exec » de l'application web publiée ; vide = pas d'e-mail, la demande reste dans l'admin).
