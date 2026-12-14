@@ -25,7 +25,7 @@
         <section class="welcome">
             <p class="eyebrow">Support</p>
             <h1>💬 Contacter EuphorIA</h1>
-            <p class="lead">Demandez une modification, signalez un problème ou posez une question. Vous suivez la réponse ici.</p>
+            <p class="lead">Demandez une modification, signalez un problème ou posez une question. Une discussion s'ouvre alors avec notre équipe, ici même.</p>
         </section>
         <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives.</p>
         <section class="card panel">
@@ -63,13 +63,32 @@
 
         <section class="card panel">
             <div class="panel-head">
-                <h2>Mes demandes</h2>
+                <h2>Mes discussions</h2>
                 <span class="muted" id="dem-nb"></span>
             </div>
             <ul class="dem-liste" id="dem-liste" aria-live="polite"><li class="muted">Chargement…</li></ul>
         </section>
     </main>
 </div>
+
+<!-- Discussion avec EuphorIA : s'ouvre après l'envoi d'une demande, ou depuis la liste -->
+<dialog class="dlg dlg-large dlg-chat" id="dlg-chat" aria-labelledby="chat-titre">
+    <div class="chat-tete">
+        <div>
+            <h2 id="chat-titre"></h2>
+            <p class="hint" id="chat-meta"></p>
+        </div>
+        <span class="pill" id="chat-statut"></span>
+        <button class="btn-small" type="button" id="chat-fermer">Fermer</button>
+    </div>
+    <ul class="conv chat-fil" id="chat-fil" role="log" aria-label="Messages de la discussion" tabindex="0"></ul>
+    <p class="chat-note" id="chat-note"></p>
+    <p class="chat-info" id="chat-info" role="status" hidden></p>
+    <div class="conv-form" id="chat-saisie">
+        <textarea id="chat-texte" rows="1" maxlength="5000" aria-label="Votre message" placeholder="Écrivez votre message…"></textarea>
+        <button class="btn" type="button" id="chat-envoyer">Envoyer</button>
+    </div>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <footer class="demo-footer">
     <div class="footer-legal">

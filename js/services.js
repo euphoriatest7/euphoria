@@ -2,7 +2,9 @@
    Firestore :
      comptes/{email}/documents/{id} = { titre, type: 'devis'|'contrat'|'rgpd'|'facture'|'autre', url, date, montant, ajoute }
      demandes/{id} = { email, agence, type: 'modification'|'probleme'|'contact', sujet, message, agent, urgence,
-                       statut: 'nouveau'|'en_cours'|'resolu', reponse, reponduLe, luAdmin, luAgence, cree, maj }
+                       statut: 'nouveau'|'en_cours'|'resolu', reponse, reponduLe, luAdmin, luAgence, dernierDe, cree, maj }
+       « message » = premier message de la discussion ; « reponse » = dernière réponse d'EuphorIA (e-mail, export)
+     demandes/{id}/messages/{id} = { de: 'agence'|'admin', auteur, texte, cree } — la suite de la discussion
      config/notifications = { emailAdmin }
    En mode aperçu, tout est simulé dans le navigateur (localStorage). */
 import { APERCU, outilsFirebase, emailDonnees, emailConnecte, lectureSeule, jetonId, supprimerCompte, noterInvitation } from './auth.js';
@@ -85,19 +87,19 @@ export async function creerDemande({ type, sujet, message, agent, urgence }, com
         // Problème : les 20 dernières actions sur le site, pour aider au diagnostic
         ...(type === 'probleme' ? { traces: dernieresTraces(20), navigateur: navigator.userAgent.slice(0, 200) } : {}) });
     tracer('Envoie une demande « ' + (TYPES_DEMANDE[d.type] || {}).court + ' » : ' + d.sujet);
-    if (APERCU) { const id = 'q' + Date.now(); ecrireLS(CLE_DEM, [{ id, ...d }, ...demandesApercu()]); return id; }
+    if (APERCU) { const id = 'q' + Date.now(); ecrireLS(CLE_DEM, [{ id, ...d }, ...demandesApercu()]); return { id, ...d }; }
     const { db, S } = await outilsFirebase();
     const id = (await S.addDoc(S.collection(db, 'demandes'), d)).id;
-    notifierDemande(id).catch(e => console.warn('Notification e-mail non envoyée :', e.message));
-    return id;
+    notifier('demande_notifier', id).catch(e => console.warn('Notification e-mail non envoyée :', e.message));
+    return { id, ...d };
 }
 /** Demande au Google Apps Script d'envoyer l'e-mail à l'adresse réglée par l'admin.
     Le script relit la demande et l'adresse dans Firestore avec le jeton de l'agence : on n'envoie que l'identifiant.
     « text/plain » + « no-cors » : appel simple accepté par Apps Script, sans réponse à lire. */
-async function notifierDemande(id) {
+async function notifier(action, id) {
     if (!NOTIFICATIONS_URL) return;
     await fetch(NOTIFICATIONS_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'demande_notifier', demandeId: id, idToken: await jetonId() }) });
+        body: JSON.stringify({ action, demandeId: id, idToken: await jetonId() }) });
 }
 export async function mesDemandes() {
     // Toutes les demandes de l'agence : « compte » (tous ses utilisateurs) + anciennes demandes sans « compte »
@@ -109,10 +111,101 @@ export async function mesDemandes() {
     const toutes = new Map([...a.docs, ...b.docs].map(d => [d.id, { id: d.id, ...d.data() }]));
     return [...toutes.values()].sort((x, y) => String(y.maj).localeCompare(String(x.maj)));
 }
+/** Agence : suit ses demandes en direct (nouvelle réponse, statut). Renvoie une fonction pour arrêter le suivi. */
+export function ecouterMesDemandes(rappel, erreur = () => {}) {
+    if (APERCU) {
+        let avant = null;
+        return repeter(async () => { const l = await mesDemandes(), t = JSON.stringify(l); if (t !== avant) { avant = t; rappel(l); } });
+    }
+    let fini = false;
+    const arrets = [], parts = [null, null];
+    Promise.all([outilsFirebase(), emailDonnees()]).then(([{ db, S }, agence]) => {
+        if (fini) return;
+        ['compte', 'email'].forEach((champ, i) => arrets.push(S.onSnapshot(S.query(S.collection(db, 'demandes'), S.where(champ, '==', agence)), snap => {
+            parts[i] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            if (parts.includes(null)) return;
+            const toutes = new Map([...parts[0], ...parts[1]].map(d => [d.id, d]));
+            rappel([...toutes.values()].sort((x, y) => String(y.maj).localeCompare(String(x.maj))));
+        }, erreur)));
+    }).catch(erreur);
+    return () => { fini = true; arrets.forEach(a => a()); };
+}
+
+/* ---------- Discussion d'une demande ---------- */
+const CLE_MSG = 'euphoria-messages';      // aperçu : { idDemande: [messages] }
+const repeter = (f, ms = 1500) => { f(); const t = setInterval(f, ms); return () => clearInterval(t); };
+const parDate = (a, b) => String(a.cree).localeCompare(String(b.cree));
+/** Toute la discussion : premier message, ancienne réponse (demandes d'avant la discussion), puis les messages. */
+export function filDiscussion(d, messages = []) {
+    const fil = [{ id: 'premier', de: 'agence', auteur: d.email, texte: d.message || '', cree: d.cree }];
+    if (d.reponse && !messages.some(m => m.de === 'admin')) fil.push({ id: 'reponse', de: 'admin', auteur: '', texte: d.reponse, cree: d.reponduLe || d.maj });
+    return [...fil, ...messages].sort(parDate);
+}
+/** Suit en direct les messages d'une demande. Renvoie une fonction pour arrêter le suivi. */
+export function ecouterMessages(id, rappel, erreur = () => {}) {
+    if (APERCU) {
+        let avant = null;
+        return repeter(() => { const l = lireLS(CLE_MSG, {})[id] || [], t = JSON.stringify(l); if (t !== avant) { avant = t; rappel(l); } });
+    }
+    let fini = false, arret = () => {};
+    outilsFirebase().then(({ db, S }) => {
+        if (fini) return;
+        arret = S.onSnapshot(S.query(S.collection(db, 'demandes', id, 'messages'), S.orderBy('cree')),
+            snap => rappel(snap.docs.map(m => ({ id: m.id, ...m.data() }))), erreur);
+    }).catch(erreur);
+    return () => { fini = true; arret(); };
+}
+/** Écrit un message dans la discussion (cote : 'agence' ou 'admin') et met la demande à jour pour l'autre côté.
+    « messages » = ceux déjà affichés. Renvoie les champs modifiés de la demande. */
+export async function envoyerMessage(d, cote, texte, messages = []) {
+    refuserSiLecture();
+    texte = String(texte || '').trim().slice(0, 5000);
+    if (!texte) throw new Error('message vide');
+    const quand = maintenant(), admin = cote === 'admin';
+    // L'agence peut lire ce document : pour un admin, seul le début de son adresse (son prénom) y figure
+    const moi = await emailConnecte();
+    const nouveaux = [{ de: admin ? 'admin' : 'agence', auteur: admin ? moi.split('@')[0].split(/[._-]/)[0] : moi, texte, cree: quand }];
+    // Réponse écrite avant l'arrivée des discussions : on la garde dans le fil, « reponse » va être remplacée
+    if (admin && d.reponse && !messages.some(m => m.de === 'admin')) nouveaux.unshift({ de: 'admin', auteur: '', texte: d.reponse, cree: d.reponduLe || d.maj || d.cree });
+    const ch = { maj: quand, dernierDe: admin ? 'admin' : 'agence', ...(admin
+        ? { reponse: texte, reponduLe: quand, luAgence: false, luAdmin: true, ...((d.statut || 'nouveau') === 'nouveau' ? { statut: 'en_cours' } : {}) }
+        : { luAdmin: false, luAgence: true, ...(d.statut === 'resolu' ? { statut: 'en_cours' } : {}) }) };
+    if (APERCU) {
+        const tous = lireLS(CLE_MSG, {});
+        tous[d.id] = [...(tous[d.id] || []), ...nouveaux.map((m, i) => ({ id: 'm' + Date.now() + i, ...m }))];
+        ecrireLS(CLE_MSG, tous);
+        ecrireLS(CLE_DEM, demandesApercu().map(x => x.id === d.id ? { ...x, ...ch } : x));
+        return ch;
+    }
+    const { db, S } = await outilsFirebase();
+    const lot = S.writeBatch(db);
+    nouveaux.forEach(m => lot.set(S.doc(S.collection(db, 'demandes', d.id, 'messages')), m));
+    lot.update(S.doc(db, 'demandes', d.id), ch);
+    await lot.commit();
+    // E-mail aux admins seulement s'ils avaient tout lu : pas un e-mail par message
+    if (!admin && d.luAdmin) notifier('message_notifier', d.id).catch(e => console.warn('Notification e-mail non envoyée :', e.message));
+    return ch;
+}
+/** L'agence a-t-elle lu la dernière réponse ? (évite un e-mail si elle a la discussion sous les yeux) */
+export async function luParAgence(id) {
+    if (APERCU) return !!(demandesApercu().find(d => d.id === id) || {}).luAgence;
+    const { db, S } = await outilsFirebase();
+    const s = await S.getDoc(S.doc(db, 'demandes', id));
+    return s.exists() && s.data().luAgence === true;
+}
+/** Messages d'une demande ; liste vide si les règles Firestore des discussions ne sont pas encore publiées. */
+async function docsMessages(db, S, id) {
+    try { return (await S.getDocs(S.collection(db, 'demandes', id, 'messages'))).docs; }
+    catch (e) { if (e.code !== 'permission-denied') throw e; console.warn('Messages illisibles (règle « messages » ?)'); return []; }
+}
+const avecMessages = (db, S, demandes) => Promise.all(demandes.map(async d => ({ ...d, messages: (await docsMessages(db, S, d.id)).map(m => ({ id: m.id, ...m.data() })).sort(parDate) })));
+const demandesApercuCompletes = () => { const m = lireLS(CLE_MSG, {}); return demandesApercu().map(d => ({ ...d, messages: m[d.id] || [] })); };
+function oublierMessagesApercu(ids) { const m = lireLS(CLE_MSG, {}); ids.forEach(i => delete m[i]); ecrireLS(CLE_MSG, m); }
+
 /** Admin : suit en direct les demandes non lues (cloche). Renvoie une fonction pour arrêter le suivi. */
 export function ecouterNonLues(rappel) {
     if (APERCU) {
-        const lire = () => rappel(demandesApercu().filter(d => !d.luAdmin).sort((a, b) => String(b.cree).localeCompare(String(a.cree))));
+        const lire = () => rappel(demandesApercu().filter(d => !d.luAdmin).sort((a, b) => String(b.maj || b.cree).localeCompare(String(a.maj || a.cree))));
         lire();
         const t = setInterval(lire, 3000);
         return () => clearInterval(t);
@@ -120,7 +213,7 @@ export function ecouterNonLues(rappel) {
     let arret = () => {};
     outilsFirebase().then(({ db, S }) => {
         arret = S.onSnapshot(S.query(S.collection(db, 'demandes'), S.where('luAdmin', '==', false)),
-            snap => rappel(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.cree).localeCompare(String(a.cree)))),
+            snap => rappel(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.maj || b.cree).localeCompare(String(a.maj || a.cree)))),
             e => console.warn('Suivi des demandes indisponible :', e.message));
     });
     return () => arret();
@@ -131,19 +224,20 @@ export async function toutesDemandes() {
     const snap = await S.getDocs(S.query(S.collection(db, 'demandes'), S.orderBy('cree', 'desc'), S.limit(500)));
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
-/** Admin : statut et/ou réponse. Une nouvelle réponse est signalée à l'agence (luAgence = false). */
-export async function majDemande(id, { statut, reponse }, avant = {}) {
+/** Admin : change le statut. Le changement est signalé à l'agence (luAgence = false). */
+export async function majDemande(id, { statut }, avant = {}) {
     const ch = { maj: maintenant(), luAdmin: true };
     if (statut && STATUTS_DEMANDE[statut]) ch.statut = statut;
-    if (reponse !== undefined && reponse.trim() !== (avant.reponse || '').trim()) { ch.reponse = reponse.trim(); ch.reponduLe = maintenant(); ch.luAgence = false; }
     if (ch.statut && ch.statut !== avant.statut) ch.luAgence = false;
     if (APERCU) { ecrireLS(CLE_DEM, demandesApercu().map(d => d.id === id ? { ...d, ...ch } : d)); return; }
     const { db, S } = await outilsFirebase();
     await S.updateDoc(S.doc(db, 'demandes', id), ch);
 }
 export async function supprimerDemande(id) {
-    if (APERCU) { ecrireLS(CLE_DEM, demandesApercu().filter(d => d.id !== id)); const n = lireLS(CLE_NOTES, {}); delete n[id]; ecrireLS(CLE_NOTES, n); return; }
+    if (APERCU) { ecrireLS(CLE_DEM, demandesApercu().filter(d => d.id !== id)); oublierMessagesApercu([id]); const n = lireLS(CLE_NOTES, {}); delete n[id]; ecrireLS(CLE_NOTES, n); return; }
     const { db, S } = await outilsFirebase();
+    // Firestore ne supprime pas les messages avec la demande : on les efface d'abord
+    await Promise.all((await docsMessages(db, S, id)).map(m => S.deleteDoc(m.ref)));
     await S.deleteDoc(S.doc(db, 'demandes', id));
     await S.deleteDoc(S.doc(db, 'notesDemandes', id)).catch(() => {});
 }
@@ -210,14 +304,14 @@ const SOUS_COLLECTIONS = ['historique', 'documents', 'reglages'];
 export async function donneesCompte(email) {
     if (APERCU) {
         const compte = { email };
-        return { exporteLe: maintenant(), compte, historique: [], documents: await listerDocuments(email), reglages: [], demandes: demandesApercu().filter(d => d.email === email) };
+        return { exporteLe: maintenant(), compte, historique: [], documents: await listerDocuments(email), reglages: [], demandes: demandesApercuCompletes().filter(d => d.email === email) };
     }
     const { db, S } = await outilsFirebase();
     const lire = async nom => (await S.getDocs(S.collection(db, 'comptes', email, nom))).docs.map(d => ({ id: d.id, ...d.data() }));
     const [compte, historique, documents, reglages, demandes] = await Promise.all([
         S.getDoc(S.doc(db, 'comptes', email)).then(d => d.exists() ? { email: d.id, ...d.data() } : null),
         lire('historique'), lire('documents'), lire('reglages'),
-        S.getDocs(S.query(S.collection(db, 'demandes'), S.where('email', '==', email))).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })))
+        S.getDocs(S.query(S.collection(db, 'demandes'), S.where('email', '==', email))).then(s => avecMessages(db, S, s.docs.map(d => ({ id: d.id, ...d.data() }))))
     ]);
     return { exporteLe: maintenant(), compte, historique, documents, reglages, demandes };
 }
@@ -227,6 +321,7 @@ export async function supprimerCompteComplet(email, progression = () => {}) {
     if (APERCU) {
         progression('Suppression des données…');
         ecrireLS(CLE_DOCS(email), []);
+        oublierMessagesApercu(demandesApercu().filter(d => d.email === email).map(d => d.id));
         ecrireLS(CLE_DEM, demandesApercu().filter(d => d.email !== email));
         await supprimerCompte(email);
         res.firestore = true; res.authentification = 'simulation';
@@ -251,6 +346,7 @@ export async function supprimerCompteComplet(email, progression = () => {}) {
         const col = S.collection(db, 'demandes');
         const dem = [...(await S.getDocs(S.query(col, S.where('email', '==', email)))).docs, ...(await S.getDocs(S.query(col, S.where('compte', '==', email)))).docs];
         const ids = [...new Set(dem.map(d => d.id))];
+        for (const i of ids) await effacer((await docsMessages(db, S, i)).map(m => m.ref));     // discussions
         await effacer(ids.map(i => S.doc(db, 'demandes', i)));
         await effacer(ids.map(i => S.doc(db, 'notesDemandes', i)));     // notes internes de ces demandes
         progression('Suppression : erreurs des agents…');
@@ -336,7 +432,7 @@ export async function sauvegardeComplete(progression = () => {}) {
     if (APERCU) {
         const { listerComptes } = await import('./auth.js');
         res.comptes = await Promise.all((await listerComptes()).map(async c => ({ ...c, historique: [], documents: await listerDocuments(c.email), reglages: [] })));
-        res.demandes = demandesApercu();
+        res.demandes = demandesApercuCompletes();
         res.journal = lireLS(CLE_JOURNAL, []);
         res.fiches = Object.entries(lireLS(CLE_FICHES, {})).map(([id, f]) => ({ id, ...f }));
         res.paiements = lireLS(CLE_PAIEMENTS, []);
@@ -357,6 +453,7 @@ export async function sauvegardeComplete(progression = () => {}) {
     progression('Demandes, formules, réglages, journal…');
     [res.demandes, res.formules, res.config, res.fiches, res.paiements, res.notesDemandes, res.reponsesTypes] = await Promise.all(
         ['demandes', 'formules', 'config', 'fiches', 'paiements', 'notesDemandes', 'reponsesTypes'].map(n => tous(n)));
+    res.demandes = await avecMessages(db, S, res.demandes);
     res.erreurs = await tous('erreurs');
     res.journal = (await S.getDocs(S.query(S.collection(db, 'journal'), S.orderBy('quand', 'desc'), S.limit(5000)))).docs.map(d => ({ id: d.id, ...d.data() }));
     return res;

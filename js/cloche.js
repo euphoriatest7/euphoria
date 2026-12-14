@@ -14,7 +14,7 @@ export function installerCloche() {
     zone.innerHTML = '<button class="cloche" id="cloche" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="cloche-menu" aria-label="Notifications : aucune nouvelle demande">'
         + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>'
         + '<span class="cloche-nb" id="cloche-nb" hidden>0</span></button>'
-        + '<div class="cloche-menu" id="cloche-menu" hidden><p class="cloche-titre">📥 Nouvelles demandes</p><ul id="cloche-liste"></ul>'
+        + '<div class="cloche-menu" id="cloche-menu" hidden><p class="cloche-titre">📥 Messages des agences</p><ul id="cloche-liste"></ul>'
         + '<a class="btn-lien" id="cloche-tout">Voir la boîte de réception</a></div>';
     user.prepend(zone);
     const btn = zone.querySelector('#cloche'), menu = zone.querySelector('#cloche-menu'), nb = zone.querySelector('#cloche-nb');
@@ -46,7 +46,7 @@ export function installerCloche() {
             a.href = adminUrl('demande=' + encodeURIComponent(d.id));
             a.innerHTML = '<span aria-hidden="true">' + t.icone + '</span><span><strong></strong><small></small></span>' + (d.urgence === 'haute' ? '<em>🔥</em>' : '');
             a.querySelector('strong').textContent = d.sujet || t.nom;
-            a.querySelector('small').textContent = (d.agence || d.email) + ' · ' + quand(d.cree);
+            a.querySelector('small').textContent = (d.agence || d.email) + (d.dernierDe ? ' · nouveau message' : '') + ' · ' + quand(d.maj || d.cree);
             li.appendChild(a);
             ul.appendChild(li);
         });

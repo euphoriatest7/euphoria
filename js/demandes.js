@@ -1,6 +1,7 @@
-/* EuphorIA — demandes de l'agence (V3) : modification, problème, question ; suivi du statut et de la réponse. */
+/* EuphorIA — demandes de l'agence (V3) : modification, problème, question ; puis discussion en direct avec EuphorIA. */
 import { $, ouvrirPage, toast, echapper, dateHeure } from './page.js';
-import { creerDemande, mesDemandes, marquerLue, TYPES_DEMANDE, STATUTS_DEMANDE } from './services.js';
+import { creerDiscussion } from './discussion.js';
+import { creerDemande, ecouterMesDemandes, TYPES_DEMANDE, STATUTS_DEMANDE } from './services.js';
 
 let session = null, type = 'modification';
 const AIDES = {
@@ -23,31 +24,67 @@ function choisirType(t) {
     $('dem-urgence-champ').hidden = type !== 'probleme';
 }
 
-async function afficherListe() {
+/* ---------- Liste des discussions ---------- */
+let demandes = [], ouverte = null, chat = null;
+function afficherListe(liste) {
+    demandes = liste;
     const ul = $('dem-liste');
-    let liste;
-    try { liste = await mesDemandes(); }
-    catch (e) { console.error(e); ul.innerHTML = '<li class="err">Demandes indisponibles (' + echapper(e.message) + ').</li>'; return; }
-    $('dem-nb').textContent = liste.length ? liste.length + ' demande' + (liste.length > 1 ? 's' : '') : '';
+    const focus = document.activeElement && document.activeElement.dataset.demande;
+    $('dem-nb').textContent = liste.length ? liste.length + ' discussion' + (liste.length > 1 ? 's' : '') : '';
     ul.innerHTML = '';
-    if (!liste.length) { ul.innerHTML = '<li class="doc-vide">Vous n\'avez encore envoyé aucune demande.</li>'; return; }
+    if (!liste.length) ul.innerHTML = '<li class="doc-vide">Vous n\'avez encore envoyé aucune demande.</li>';
     liste.forEach(d => {
         const t = TYPES_DEMANDE[d.type] || TYPES_DEMANDE.contact, st = STATUTS_DEMANDE[d.statut] || STATUTS_DEMANDE.nouveau;
         const nouveau = !d.luAgence;
         const li = document.createElement('li');
         li.className = 'dem' + (nouveau ? ' non-lue' : '');
-        li.innerHTML = '<details' + (nouveau ? ' open' : '') + '><summary>'
+        li.innerHTML = '<button type="button" class="dem-ouvrir" aria-haspopup="dialog">'
             + '<span class="dem-ico" aria-hidden="true">' + t.icone + '</span>'
             + '<span class="dem-titre"><strong>' + echapper(d.sujet || t.nom) + '</strong><small>' + t.court + ' · envoyée le ' + dateHeure(d.cree) + (d.compte && d.email !== d.compte ? ' par ' + echapper(d.email) : '') + '</small></span>'
-            + (nouveau ? '<span class="pill pill-nouveau">Nouveau</span>' : '')
-            + '<span class="pill statut-' + echapper(d.statut || 'nouveau') + '">' + st.icone + ' ' + st.nom + '</span>'
-            + '</summary><div class="dem-corps"><p class="dem-message"></p>'
-            + (d.reponse ? '<div class="dem-reponse"><strong>💬 Réponse d\'EuphorIA</strong><small>' + dateHeure(d.reponduLe || d.maj) + '</small><p></p></div>' : '<p class="muted dem-attente">' + (d.statut === 'resolu' ? 'Demande marquée comme résolue.' : 'EuphorIA a bien reçu votre demande et vous répondra ici.') + '</p>')
-            + '</div></details>';
-        li.querySelector('.dem-message').textContent = d.message || '';
-        if (d.reponse) li.querySelector('.dem-reponse p').textContent = d.reponse;
+            + (nouveau ? '<span class="pill pill-nouveau">' + (d.reponse ? 'Nouvelle réponse' : 'Nouveau') + '</span>' : '')
+            + '<span class="pill statut-' + echapper(d.statut || 'nouveau') + '">' + st.icone + ' ' + st.nom + '</span></button>';
+        const b = li.querySelector('button');
+        b.dataset.demande = d.id;
+        b.addEventListener('click', () => ouvrirChat(d));
         ul.appendChild(li);
-        if (nouveau) marquerLue(d.id, 'agence').catch(() => {});
+        if (focus === d.id) b.focus();
+    });
+    const o = ouverte && liste.find(d => d.id === ouverte.id);
+    if (o) { chat.actualiser(o); afficherStatut(); }
+}
+
+/* ---------- Discussion ---------- */
+function afficherStatut() {
+    const d = ouverte, st = STATUTS_DEMANDE[d.statut] || STATUTS_DEMANDE.nouveau;
+    $('chat-statut').className = 'pill statut-' + (STATUTS_DEMANDE[d.statut] ? d.statut : 'nouveau');
+    $('chat-statut').textContent = st.icone + ' ' + st.nom;
+    $('chat-note').textContent = session.vue ? 'Vue admin : lecture seule.'
+        : d.statut === 'resolu' ? 'Cette demande est marquée comme résolue. Écrivez un message pour la rouvrir.'
+        : d.reponse && d.dernierDe !== 'agence' ? ''
+        : '✅ Message bien reçu. Notre équipe vous répond ici ; vous pouvez fermer cette fenêtre et revenir plus tard.';
+}
+function ouvrirChat(d) {
+    ouverte = { ...d };
+    const t = TYPES_DEMANDE[d.type] || TYPES_DEMANDE.contact;
+    $('chat-titre').textContent = t.icone + ' ' + (d.sujet || t.nom);
+    $('chat-meta').textContent = 'Discussion avec l\'équipe EuphorIA · ' + t.court;
+    afficherStatut();
+    $('dlg-chat').showModal();
+    chat.ouvrir(ouverte);
+    if (!session.vue) chat.saisir();
+}
+function initChat() {
+    chat = creerDiscussion({ cote: 'agence', fil: $('chat-fil'), zone: $('chat-texte'), bouton: $('chat-envoyer'), info: $('chat-info'), apresEnvoi: afficherStatut, recu: afficherStatut });
+    $('chat-saisie').hidden = !!session.vue;
+    $('chat-fermer').addEventListener('click', () => $('dlg-chat').close());
+    $('dlg-chat').addEventListener('close', () => {
+        if ($('dlg-chat').open) return;       // déjà rouverte sur une autre discussion
+        chat.fermer();
+        ouverte = null;
+    });
+    ecouterMesDemandes(afficherListe, e => {
+        console.error(e);
+        $('dem-liste').innerHTML = '<li class="err">Discussions indisponibles (' + echapper(e.message) + ').</li>';
     });
 }
 
@@ -61,12 +98,11 @@ async function envoyer(e) {
     btn.disabled = true;
     btn.textContent = 'Envoi…';
     try {
-        await creerDemande({ type, sujet, message, agent: type === 'contact' ? '' : f.agent.value, urgence: type === 'probleme' ? f.urgence.value : 'normale' }, session.compte);
-        toast('✅ Demande envoyée. EuphorIA vous répondra ici.');
+        const d = await creerDemande({ type, sujet, message, agent: type === 'contact' ? '' : f.agent.value, urgence: type === 'probleme' ? f.urgence.value : 'normale' }, session.compte);
         f.reset();
         $('dem-compteur').textContent = '0 / 5000';
         choisirType(type);
-        await afficherListe();
+        ouvrirChat(d);
     } catch (err) {
         console.error(err);
         toast(err.code === 'lecture-seule' ? 'Vue admin : lecture seule, rien n\'est envoyé.' : 'Envoi impossible (' + err.message + '). Réessayez dans un instant.', 'err');
@@ -96,6 +132,6 @@ async function init() {
     $('form-demande').message.addEventListener('input', e => { $('dem-compteur').textContent = e.target.value.length + ' / 5000'; });
     $('form-demande').addEventListener('submit', envoyer);
     if (session.vue) $('form-demande').querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; });
-    afficherListe();
+    initChat();
 }
 init().catch(e => { if (e.message !== 'redir') { console.error(e); location.replace('connexion.html?erreur=inconnu'); } });

@@ -3,7 +3,8 @@ import { exigerCompte, deconnecter, listerComptes, enregistrerCompte, supprimerC
     activiteCompte, oublierDoubleAuth, listerFormules, enregistrerFormule, supprimerFormule } from './auth.js';
 import { CATALOGUE, AGENTS } from './agents-config.js';
 import { initDisposition } from './disposition.js';
-import { listerErreurs, marquerErreursVues, supprimerErreurs, assignerDemande, prevenirAssigne, toutesNotesDemandes, enregistrerNotesDemande, listerReponsesTypes, enregistrerReponseType, supprimerReponseType, REPONSES_DE_BASE, prevenirAgence, listerPaiements, enregistrerPaiement, supprimerPaiement, communicationStructuree, etatRappels, lancerRappels, inviterCompte, listerFiches, lireFiche, enregistrerFiche, historiquePeriode, sauvegardeComplete, infosSauvegarde, noterSauvegarde, journaliser, lireJournal, ACTIONS_JOURNAL, donneesCompte, supprimerCompteComplet, ecouterNonLues, toutesDemandes, majDemande, supprimerDemande, marquerLue, lireConfig, enregistrerConfig, listerDocuments, enregistrerDocument, supprimerDocument,
+import { creerDiscussion } from './discussion.js';
+import { listerErreurs, luParAgence, marquerErreursVues, supprimerErreurs, assignerDemande, prevenirAssigne, toutesNotesDemandes, enregistrerNotesDemande, listerReponsesTypes, enregistrerReponseType, supprimerReponseType, REPONSES_DE_BASE, prevenirAgence, listerPaiements, enregistrerPaiement, supprimerPaiement, communicationStructuree, etatRappels, lancerRappels, inviterCompte, listerFiches, lireFiche, enregistrerFiche, historiquePeriode, sauvegardeComplete, infosSauvegarde, noterSauvegarde, journaliser, lireJournal, ACTIONS_JOURNAL, donneesCompte, supprimerCompteComplet, ecouterNonLues, toutesDemandes, majDemande, supprimerDemande, lireConfig, enregistrerConfig, listerDocuments, enregistrerDocument, supprimerDocument,
     TYPES_DEMANDE, STATUTS_DEMANDE, TYPES_DOCUMENT } from './services.js';
 
 const $ = id => document.getElementById(id);
@@ -400,7 +401,7 @@ function afficherBoite() {
             && (!selA.value || (d.compte || d.email) === selA.value)
             && (!resp || (resp === 'moi' ? assigneDe(d) === moi : resp === '-' ? !assigneDe(d) : assigneDe(d) === resp))
             && (!q || q.split(/\s+/).every(m => sansAccents([d.sujet, d.message, d.email, d.agence, d.reponse].join(' ')).includes(m))))
-        .sort((a, b) => (a.luAdmin - b.luAdmin) || ((b.urgence === 'haute') - (a.urgence === 'haute')) || String(b.cree).localeCompare(String(a.cree)));
+        .sort((a, b) => (a.luAdmin - b.luAdmin) || ((b.urgence === 'haute') - (a.urgence === 'haute')) || String(b.maj || b.cree).localeCompare(String(a.maj || a.cree)));
     const ul = $('boite-liste');
     ul.innerHTML = '';
     if (!liste.length) { ul.innerHTML = '<li class="doc-vide">' + (demandes.length ? (q || selA.value ? 'Aucune demande ne correspond à cette recherche.' : 'Aucune demande dans ce classement.') : '📭 Aucune demande pour l\'instant.') + '</li>'; return; }
@@ -413,7 +414,7 @@ function afficherBoite() {
             + (d.urgence === 'haute' ? '<span class="pill pill-urgent">🔥 Urgent</span>' : '')
             + (assignations[d.id] ? '<span class="pill pill-assigne' + (assignations[d.id].assigne === moi ? ' moi' : '') + '" title="Responsable : ' + echapper(assignations[d.id].assigne) + '">📌 ' + echapper(prenomAdmin(assignations[d.id].assigne)) + '</span>' : '')
             + ((notesDemandes[d.id] || []).length ? '<span class="pill pill-note" title="Notes internes">🔒 ' + notesDemandes[d.id].length + '</span>' : '')
-            + (d.reponse ? '<span class="pill pill-repondu" title="Réponse envoyée">↩︎ Répondu</span>' : '')
+            + (d.dernierDe === 'agence' && d.statut !== 'resolu' ? '<span class="pill pill-nouveau" title="L\'agence a écrit en dernier">💬 À répondre</span>' : d.reponse ? '<span class="pill pill-repondu" title="Réponse envoyée">↩︎ Répondu</span>' : '')
             + '<span class="pill statut-' + echapper(d.statut || 'nouveau') + '">' + s2.icone + ' ' + s2.nom + '</span>'
             + '<small class="boite-date">' + dateHeure(d.cree) + '</small></button>';
         li.querySelector('button').setAttribute('aria-label', (d.luAdmin ? '' : 'Non lue : ') + t.court + ' de ' + (d.agence || d.email) + ' : ' + (d.sujet || ''));
@@ -427,11 +428,9 @@ function ouvrirDemande(d) {
     const agent = CATALOGUE.find(a => a.cle === d.agent);
     $('dlg-demande-titre').textContent = t.icone + ' ' + (d.sujet || t.nom);
     $('dlg-demande-meta').textContent = [t.nom, (d.agence || '') + ' (' + d.email + ')', 'le ' + dateHeure(d.cree), agent ? 'agent : ' + agent.nom : '', d.urgence === 'haute' ? '🔥 urgent' : ''].filter(Boolean).join(' · ');
-    $('dlg-demande-message').textContent = d.message || '';
     afficherTraces(d);
     const f = $('form-reponse');
     f.statut.value = d.statut || 'nouveau';
-    f.reponse.value = d.reponse || '';
     f.prevenir.checked = true;
     remplirChoixReponses(d);
     afficherNotes(d);
@@ -441,8 +440,42 @@ function ouvrirDemande(d) {
     $('dlg-prevenir-qui').textContent = d.email;
     $('dlg-demande').returnValue = '';
     $('dlg-demande').showModal();
-    if (!d.luAdmin) { d.luAdmin = true; marquerLue(d.id, 'admin').then(afficherBoite).catch(() => {}); }
+    discussion().ouvrir(d);       // marque aussi la demande comme lue
+    discussion().saisir();
+    afficherBoite();
 }
+/* ---------- Discussion avec l'agence (dans la fenêtre de la demande) ---------- */
+let chat = null;
+function discussion() {
+    return chat ||= creerDiscussion({
+        cote: 'admin', fil: $('dlg-fil'), zone: $('form-reponse').reponse, bouton: $('dlg-chat-envoyer'), info: $('dlg-chat-info'),
+        apresEnvoi: messageEnvoye,
+        // L'agence vient d'écrire : une demande résolue est rouverte
+        recu: d => { if (d.statut === 'resolu') { d.statut = 'en_cours'; $('form-reponse').statut.value = 'en_cours'; } chargerDemandes(); }
+    });
+}
+const DELAI_EMAIL = 6000;         // le temps de voir si l'agence lit la réponse en direct
+function messageEnvoye(d, texte, avant) {
+    const f = $('form-reponse'), dire = (t, type) => { if (demandeOuverte && demandeOuverte.id === d.id) discussion().dire(t, type); else toast(t, type, 6000); };
+    // Première réponse : « Reçue » est passée à « En cours »
+    if (demandeOuverte === d && f.statut.value === (avant.statut || 'nouveau')) f.statut.value = d.statut;
+    journaliserEtRecharger('demande_repondue', d.email, (d.sujet || '') + ' — « ' + texte.slice(0, 200) + ' »');
+    if (d.statut !== avant.statut) journaliserEtRecharger('demande_statut', d.email, (d.sujet || '') + ' : ' + (STATUTS_DEMANDE[avant.statut] || {}).nom + ' → ' + (STATUTS_DEMANDE[d.statut] || {}).nom);
+    chargerDemandes();
+    if (!f.prevenir.checked) return;
+    setTimeout(async () => {
+        try {
+            if (await luParAgence(d.id)) return;
+            // Un e-mail est déjà parti pour un message précédent, toujours pas lu : pas de doublon
+            if (emailsEnvoyes.has(d.id) && !avant.luAgence) return;
+            emailsEnvoyes.add(d.id);
+            await prevenirAgence(d.id);
+            dire('✉️ ' + d.email + ' a été prévenu(e) par e-mail.');
+            journaliserEtRecharger('demande_email', d.email, d.sujet || '');
+        } catch (e) { emailsEnvoyes.delete(d.id); console.error(e); dire('Message envoyé, mais e-mail non parti : ' + e.message, 'err'); }
+    }, DELAI_EMAIL);
+}
+const emailsEnvoyes = new Set();
 /** Problème signalé : les dernières actions de l'agence, de la plus récente à la plus ancienne. */
 function afficherTraces(d) {
     const traces = Array.isArray(d.traces) ? d.traces : [];
@@ -467,8 +500,14 @@ function afficherTraces(d) {
 }
 async function fermerDemande() {
     const d = demandeOuverte, rv = $('dlg-demande').returnValue;
-    demandeOuverte = null;
     if (!d) return;
+    // « Enregistrer » avec un message commencé : il part aussi
+    const envoi = rv === 'ok' ? discussion().envoyer() : true;
+    const f = $('form-reponse'), statutChoisi = f.statut.value, statutAvant = d.statut || 'nouveau', apresA = f.assigne.value, prevenir = f.prevenir.checked;
+    const parti = await envoi;
+    // Une autre demande a pu être ouverte pendant l'envoi
+    if (demandeOuverte === d) { demandeOuverte = null; discussion().fermer(); }
+    if (!parti) toast('Message non envoyé : il est conservé, rouvrez la demande pour réessayer.', 'err', 6000);
     try {
         if (rv === 'supprimer') {
             if (!confirm('Supprimer définitivement cette demande ? Elle disparaîtra aussi de l\'espace de l\'agence.')) return;
@@ -476,17 +515,16 @@ async function fermerDemande() {
             toast('Demande supprimée.');
             journaliserEtRecharger('demande_supprimee', d.email, (TYPES_DEMANDE[d.type] || {}).court + ' : ' + (d.sujet || ''));
         } else if (rv === 'ok') {
-            const f = $('form-reponse');
-            let statut = f.statut.value;
-            // Première réponse sur une demande « Reçue » : on la passe en cours automatiquement
-            if (f.reponse.value.trim() && !d.reponse && statut === 'nouveau') statut = 'en_cours';
-            await majDemande(d.id, { statut, reponse: f.reponse.value }, d);
-            const avantA = (assignations[d.id] || {}).assigne || '', apresA = f.assigne.value;
+            // Statut laissé tel quel : on garde celui de la discussion (une première réponse le passe à « En cours »)
+            const statut = statutChoisi === statutAvant ? d.statut || 'nouveau' : statutChoisi;
+            const change = statut !== (d.statut || 'nouveau');
+            if (change) await majDemande(d.id, { statut }, d);
+            const avantA = (assignations[d.id] || {}).assigne || '';
             if (apresA !== avantA) {
                 try { await assignerDemande(d.id, apresA); }
                 catch (e) {
                     console.error(e);
-                    toast('Réponse enregistrée, mais responsable refusé : ' + (e.code === 'permission-denied' ? 'ajoutez la règle Firestore « notesDemandes »' : e.message) + '.', 'err', 8000);
+                    toast('Statut enregistré, mais responsable refusé : ' + (e.code === 'permission-denied' ? 'ajoutez la règle Firestore « notesDemandes »' : e.message) + '.', 'err', 8000);
                     chargerDemandes();
                     return;
                 }
@@ -495,16 +533,14 @@ async function fermerDemande() {
                     .then(() => toast('📌 ' + prenomAdmin(apresA) + ' a été prévenu(e) par e-mail.'))
                     .catch(e => { console.error(e); toast('Responsable enregistré, mais e-mail non envoyé : ' + e.message, 'err', 6000); });
             }
-            const change = statut !== d.statut || f.reponse.value.trim() !== (d.reponse || '').trim();
-            if (change && f.prevenir.checked) {
+            if (change && prevenir) {
                 toast('Demande mise à jour. ✉️ Envoi de l\'e-mail à ' + d.email + '…');
                 prevenirAgence(d.id)
                     .then(() => { toast('✉️ ' + d.email + ' a été prévenu(e) par e-mail.'); journaliserEtRecharger('demande_email', d.email, d.sujet || ''); })
                     .catch(e => { console.error(e); toast('Demande enregistrée, mais e-mail non envoyé : ' + e.message, 'err', 6000); });
-            } else toast('Demande mise à jour. L\'agence verra la réponse dans son espace.');
-            if (f.reponse.value.trim() && f.reponse.value.trim() !== (d.reponse || '').trim()) journaliserEtRecharger('demande_repondue', d.email, (d.sujet || '') + ' — « ' + f.reponse.value.trim().slice(0, 200) + ' »');
-            if (statut !== d.statut) journaliserEtRecharger('demande_statut', d.email, (d.sujet || '') + ' : ' + (STATUTS_DEMANDE[d.statut] || {}).nom + ' → ' + (STATUTS_DEMANDE[statut] || {}).nom);
-        } else return;
+            } else if (parti) toast('Demande mise à jour.');
+            if (change) journaliserEtRecharger('demande_statut', d.email, (d.sujet || '') + ' : ' + (STATUTS_DEMANDE[d.statut] || {}).nom + ' → ' + (STATUTS_DEMANDE[statut] || {}).nom);
+        }
     } catch (e) { console.error(e); toast('Modification refusée' + (e.code ? ' (' + e.code + ')' : '') + '.', 'err', 6000); }
     chargerDemandes();
 }
@@ -571,6 +607,7 @@ function insererReponse() {
     if (ta.value.trim() && !confirm('Remplacer la réponse déjà écrite ?\n(Annuler = ajouter à la suite)')) ta.value = ta.value.replace(/\s+$/, '') + '\n\n' + texte;
     else ta.value = texte;
     ta.focus();
+    discussion().ajuster();
 }
 async function chargerReponses() {
     try { reponsesTypes = await listerReponsesTypes(); } catch (e) { console.warn('Réponses types illisibles (règle « reponsesTypes » ?) :', e.message); reponsesTypes = []; }
@@ -673,7 +710,8 @@ function initCloche() {
         if (nonLuesConnues !== null && liste.some(d => !nonLuesConnues.has(d.id))) {
             const nv = liste.find(d => !nonLuesConnues.has(d.id));
             btn.classList.remove('sonne'); void btn.offsetWidth; btn.classList.add('sonne');
-            toast('📥 Nouvelle demande de ' + (nv.agence || nv.email) + ' : ' + (nv.sujet || ''));
+            // Déjà en train de lire cette discussion : pas d'annonce
+            if (!(demandeOuverte && demandeOuverte.id === nv.id)) toast((nv.dernierDe ? '💬 Nouveau message de ' : '📥 Nouvelle demande de ') + (nv.agence || nv.email) + ' : ' + (nv.sujet || ''));
             chargerDemandes();
         }
         nonLuesConnues = new Set(liste.map(d => d.id));
@@ -687,7 +725,7 @@ function initCloche() {
             b.type = 'button';
             b.innerHTML = '<span aria-hidden="true">' + t.icone + '</span><span><strong></strong><small></small></span>' + (d.urgence === 'haute' ? '<em>🔥</em>' : '');
             b.querySelector('strong').textContent = d.sujet || t.nom;
-            b.querySelector('small').textContent = (d.agence || d.email) + ' · ' + dateHeure(d.cree);
+            b.querySelector('small').textContent = (d.agence || d.email) + (d.dernierDe ? ' · nouveau message' : '') + ' · ' + dateHeure(d.maj || d.cree);
             b.addEventListener('click', () => { ouvrir(false); ouvrirDemande(demandes.find(x => x.id === d.id) || d); });
             li.appendChild(b);
             ul.appendChild(li);

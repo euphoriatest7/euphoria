@@ -20,7 +20,7 @@
                     <span class="cloche-nb" id="cloche-nb" hidden>0</span>
                 </button>
                 <div class="cloche-menu" id="cloche-menu" hidden>
-                    <p class="cloche-titre">📥 Nouvelles demandes</p>
+                    <p class="cloche-titre">📥 Messages des agences</p>
                     <ul id="cloche-liste"></ul>
                     <button class="btn-lien" id="cloche-tout" type="button">Voir la boîte de réception</button>
                 </div>
@@ -443,12 +443,25 @@
     </form>
 </dialog>
 
-<!-- Lire et répondre à une demande -->
+<!-- Discussion avec l'agence, statut et suivi d'une demande -->
 <dialog class="dlg dlg-large" id="dlg-demande" aria-labelledby="dlg-demande-titre">
     <form method="dialog" id="form-reponse">
         <h2 id="dlg-demande-titre"></h2>
         <p class="hint" id="dlg-demande-meta"></p>
-        <div class="dem-message dlg-message" id="dlg-demande-message"></div>
+        <ul class="conv chat-fil" id="dlg-fil" role="log" aria-label="Messages de la discussion" tabindex="0"></ul>
+        <p class="chat-info" id="dlg-chat-info" role="status" hidden></p>
+        <div class="rt-barre">
+            <label><span class="sr-only">Réponse type</span>
+                <select id="rt-choix" aria-label="Insérer une réponse type"><option value="">📋 Insérer une réponse type…</option></select>
+            </label>
+            <button class="btn-lien" type="button" id="rt-sauver" title="Garder le texte actuel comme réponse type">💾 Enregistrer comme réponse type</button>
+            <button class="btn-lien" type="button" id="rt-gerer">⚙️ Gérer</button>
+        </div>
+        <div class="conv-form chat-saisie">
+            <textarea name="reponse" rows="2" maxlength="5000" aria-label="Votre message à l'agence" placeholder="Répondre à l'agence… (Maj + Entrée pour aller à la ligne)"></textarea>
+            <button class="btn" type="button" id="dlg-chat-envoyer">Envoyer</button>
+        </div>
+        <label class="case-invit"><input type="checkbox" name="prevenir" checked> <span>✉️ Prévenir par e-mail (<span id="dlg-prevenir-qui"></span>) si l'agence n'a pas la discussion sous les yeux</span></label>
         <details class="dlg-traces" id="dlg-traces" hidden>
             <summary>🧭 Les <span id="dlg-traces-nb">20</span> dernières actions de l'agence sur le site</summary>
             <ol class="traces-liste" id="dlg-traces-liste"></ol>
@@ -466,16 +479,6 @@
             <select name="assigne"></select>
         </label>
         </div>
-        <div class="rt-barre">
-            <label><span class="sr-only">Réponse type</span>
-                <select id="rt-choix" aria-label="Insérer une réponse type"><option value="">📋 Insérer une réponse type…</option></select>
-            </label>
-            <button class="btn-lien" type="button" id="rt-sauver" title="Garder le texte actuel comme réponse type">💾 Enregistrer comme réponse type</button>
-            <button class="btn-lien" type="button" id="rt-gerer">⚙️ Gérer</button>
-        </div>
-        <label>Réponse à l'agence (visible dans son espace, rubrique « Mes demandes »)
-            <textarea name="reponse" rows="6" maxlength="5000" placeholder="Bonjour, …"></textarea>
-        </label>
         <details class="notes-internes" id="notes-internes">
             <summary>🔒 Notes internes <span class="muted" id="notes-nb"></span> <small class="muted">— jamais visibles par l'agence</small></summary>
             <ul class="notes-liste" id="notes-liste"></ul>
@@ -484,7 +487,6 @@
                 <button class="btn-small" type="button" id="note-ajouter">Ajouter la note</button>
             </div>
         </details>
-        <label class="case-invit"><input type="checkbox" name="prevenir" checked> <span>✉️ Prévenir par e-mail (<span id="dlg-prevenir-qui"></span>) si la réponse ou le statut change</span></label>
         <div class="dlg-actions">
             <button class="link-danger" value="supprimer" type="submit" formnovalidate>Supprimer</button>
             <button class="btn-small" value="annuler" type="submit" formnovalidate>Fermer</button>
