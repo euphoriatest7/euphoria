@@ -176,6 +176,8 @@
     <span aria-hidden="true">E</span>
     <span class="chat-badge" id="chat-badge" hidden>1</span>
 </button>
+<!-- Fond assombri quand la conversation est agrandie : un clic dessus la remet en petit -->
+<div class="chat-fond" id="chat-fond" hidden></div>
 <section class="card chat" id="conv-panel" hidden role="dialog" aria-labelledby="chat-title">
     <header class="chat-head">
         <div class="chat-avatar" aria-hidden="true">E</div>
@@ -185,6 +187,9 @@
         </div>
         <button class="chat-icon-btn" id="chat-voix" type="button" hidden>🔊</button>
         <button class="chat-icon-btn" id="btn-restart" type="button" hidden aria-label="Recommencer" title="Recommencer">↺</button>
+        <button class="chat-icon-btn" id="chat-agrandir" type="button" aria-pressed="false" aria-label="Agrandir la conversation" title="Agrandir">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-agrandir" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="ico-retrecir" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg>
+        </button>
         <button class="chat-icon-btn" id="chat-min" type="button" aria-label="Réduire la conversation" title="Réduire">−</button>
     </header>
     <ol class="conv" id="conv" aria-live="polite">

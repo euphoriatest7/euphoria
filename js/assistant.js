@@ -14,6 +14,30 @@ const TYPES = ['presentation', 'photos', 'sondage', 'video', 'avis', 'evenement'
 const BANNIERES = ['Nouveau', 'Nouveau (sans prix)', 'Vendu', 'Sans bannière'];
 const COMMANDES = ['envoyer', 'modifier', 'publier', 'programmer', 'rejeter', 'recommencer', 'arreter'];
 
+/* Réponse à une question à boutons : on la reconnaît d'après les mots prononcés, dans l'ordre (le premier motif trouvé gagne).
+   Sans mot reconnu, on redemande : mieux vaut reposer la question que deviner (« Le 7 septembre » n'est pas « laisser tel quel »). */
+const NON = /\b(non|sans|aucune?|rien|pas de|pas d'|tel(le)?s? quel(le)?s?|laiss\w*|comme (ca|elles?|il|c'est)|vides?)\b/;
+const MOTS = {
+    photos_format: [[false, NON], [false, /\b(seule|retouch\w*|juste la photo|normale?)\b/], [true, /avant\W{0,4}apres|montage|compar\w*/]],
+    video_source: [['photo', /\b(photos?|images?)\b/], ['raccourcir', /raccourc\w*|\bcouper\b|\bcourte?\b|montage|existante|\bvideos?\b/]],
+    video_duree: [[15, /\b15\b|quinze/], [30, /\b30\b|trente|demi/], [60, /\b60\b|soixante|\b(une|1) minute/]],
+    video_effet: [[false, NON], [true, /avant\W{0,4}apres|\boui\b|\beffet\b|\bavec\b/]],
+    presentation_banniere: [['Nouveau (sans prix)', /(sans|pas de|aucun) (le )?(prix|montant)/], ['Sans bannière', /(sans|pas de|aucune) (de )?banniere|\baucune\b|\brien\b/],
+        ['Vendu', /\bvendue?s?\b/], ['Nouveau', /\bnouv(eau|elle|elles|eaux)\b|\ba vendre\b/]],
+    presentation_meubles: [[false, /pas de meubles?|sans meubles?/], [false, NON], [true, /meubl\w*|staging|\bajout\w*|\boui\b|amenag\w*/]]
+};
+const sansAccents = t => ' ' + String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, '\'') + ' ';
+/** Valeur reconnue pour l'étape, ou null. */
+function reponseDite(etape, texte) {
+    if (etape === 'presentation_id') {
+        const s = simplifier(texte).replace(/(\d)[\s.-]+(?=\d)/g, '$1');   // « 0 0 2 » → « 002 »
+        const m = bienCite(s) || (s.match(/(?:^|\s)(0\d{1,4}|\d{3,5})(?=\s|[.,!?]|$)/) || [])[1];
+        return m ? (m.startsWith('P') ? m : 'P' + m) : null;
+    }
+    const t = sansAccents(texte);
+    const trouve = (MOTS[etape] || []).find(([, re]) => re.test(t));
+    return trouve ? trouve[0] : null;
+}
 /** Étapes dont la réponse peut venir de la demande : information utilisée, et texte attendu par n8n pour chaque valeur. */
 const ETAPES = {
     photos_format: { info: 'avantApres', reponses: [[true, 'Avant / Après'], [false, 'Laisser tel quel']], question: 'Voulez-vous un montage avant après, ou la photo telle quelle ?' },
@@ -169,8 +193,11 @@ export function initAssistant(p) {
         } catch (e) {
             if (t !== a.tour) return;
             quitterVoix();
-            p.bulle('agent', e.code === 'acces-refuse' ? '🔒 ' + e.message + '. Déconnectez-vous puis reconnectez-vous.' : 'Désolée, je n\'arrive pas à répondre pour le moment. Réessayez, ou utilisez les boutons.', 'err');
-            p.log('Assistant : ' + e.message + '.', 'err');
+            const injoignable = e instanceof TypeError;   // « Failed to fetch » : aucune réponse lisible du serveur (arrêté, erreur, ou réponse refusée par le navigateur)
+            p.bulle('agent', e.code === 'acces-refuse' ? '🔒 ' + e.message + '. Déconnectez-vous puis reconnectez-vous.'
+                : injoignable ? 'Je n\'arrive pas à joindre le serveur de l\'agent. Réessayez dans un instant, ou utilisez les boutons.'
+                : 'Désolée, je n\'arrive pas à répondre pour le moment. Réessayez, ou utilisez les boutons.', 'err');
+            p.log('Assistant : ' + (injoignable ? 'le serveur n8n n\'a pas répondu (' + e.message + ') : workflow non publié, ou erreur dans un nœud « 🎙️ ASSISTANT » (voir Executions dans n8n)' : e.message) + '.', 'err');
             return;
         } finally {
             a.occupe = false;
@@ -269,7 +296,14 @@ export function initAssistant(p) {
             return demanderFichier();
         }
         const e = ETAPES[conv.etat];
-        if (e && connue(a.demande[e.info])) { p.bulle('agent', reponse); return apresEtape(); }
+        if (e) {
+            // La réponse à la question posée vient des mots prononcés, pas d'une supposition de l'IA.
+            const v = reponseDite(conv.etat, entendu) ?? (conv.etat === 'presentation_id' ? normerBien(nouvelle.bienId) : null);
+            a.demande[e.info] = v;
+            if (connue(v)) return apresEtape();
+            p.log('Réponse non reconnue à l\'étape « ' + conv.etat + ' » : « ' + String(entendu).slice(0, 120) + ' » (l\'IA proposait : ' + JSON.stringify(nouvelle[e.info]) + ').');
+            return repondre('Je n\'ai pas bien compris. ' + e.question);
+        }
         return repondre(reponse);
     }
     const connue = v => v !== null && v !== undefined;

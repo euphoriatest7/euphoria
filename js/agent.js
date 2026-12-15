@@ -194,7 +194,22 @@ function ouvrirChat() {
     $('conv').scrollTop = $('conv').scrollHeight;
     if (!$('conv-input').disabled) $('conv-input').focus({ preventScroll: true });
 }
+/** Montre le bloc « Comptes connectés » : il est derrière la conversation quand elle est agrandie. */
+function montrerReseaux() { agrandirChat(false); reseaux.signaler(); }
+/** Grande ou petite conversation. En grand, un clic à côté, Échap ou le même bouton la remettent en petit. */
+function agrandirChat(grand) {
+    const panneau = $('conv-panel'), b = $('chat-agrandir');
+    if (panneau.classList.contains('grand') === grand) return;
+    panneau.classList.toggle('grand', grand);
+    $('chat-fond').hidden = !grand;
+    b.setAttribute('aria-pressed', String(grand));
+    b.title = grand ? 'Rétrécir' : 'Agrandir';
+    b.setAttribute('aria-label', b.title + ' la conversation');
+    ajusterSaisie();
+    $('conv').scrollTop = $('conv').scrollHeight;
+}
 function reduireChat() {
+    agrandirChat(false);
     if (assistant) assistant.quitterVoix();   // conversation fermée : le micro aussi
     $('conv-panel').hidden = true;
     $('chat-launcher').setAttribute('aria-expanded', 'false');
@@ -235,7 +250,7 @@ function saisieLibre() {
     if (!assistant) return saisie(false);
     $('conv-input').disabled = false;
     $('conv-form').querySelector('.conv-send').disabled = false;
-    $('conv-input').placeholder = 'Dites ou écrivez ce que vous voulez publier…';
+    $('conv-input').placeholder = 'Écrivez ou parlez…';
 }
 /** La zone de texte grandit avec son contenu (jusqu'à environ 5 lignes). */
 function ajusterSaisie() {
@@ -894,7 +909,7 @@ function bulleApercu(a) {
     voir.type = 'button';
     voir.className = 'mini-voir';
     voir.textContent = 'Voir l\'aperçu complet';
-    voir.addEventListener('click', () => $('apercu-panel').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    voir.addEventListener('click', () => { agrandirChat(false); $('apercu-panel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     li.appendChild(voir);
     $('conv').scrollTop = $('conv').scrollHeight;
 }
@@ -1025,7 +1040,7 @@ async function demanderProgrammation() {
     const connectes = reseauxConnectes();
     if (!connectes.length) {
         bulle('agent', 'Je ne peux pas programmer : aucun réseau n\'est connecté. Connectez au moins un compte dans « Comptes connectés ».', 'err');
-        reseaux.signaler();
+        montrerReseaux();
         afficherChoix(ACTIONS_APERCU);
         return;
     }
@@ -1217,7 +1232,7 @@ function majValidation() {
             lien.type = 'button';
             lien.className = 'mini-voir';
             lien.textContent = 'Connecter un compte';
-            lien.addEventListener('click', () => reseaux.signaler());
+            lien.addEventListener('click', () => montrerReseaux());
             cc.appendChild(lien);
         }
         $('conv').scrollTop = $('conv').scrollHeight;
@@ -1245,7 +1260,7 @@ async function verifierAvantPublication() {
         : 'Choisissez au moins un réseau sur lequel publier (sous l\'aperçu), puis validez à nouveau.', 'err');
     log('Validation bloquée : ' + (aucun ? 'aucun réseau connecté' : 'aucun réseau choisi') + '.', 'err');
     afficherChoix(['Valider', 'Annuler']);
-    if (aucun) reseaux.signaler(); else $('apercu-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (aucun) montrerReseaux(); else { agrandirChat(false); $('apercu-panel').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     majValidation();
     return false;
 }
@@ -2073,7 +2088,12 @@ async function init() {
         $('chat-launcher').hidden = false;
         $('chat-launcher').addEventListener('click', () => { if ($('conv-panel').hidden) ouvrirChat(); else reduireChat(); });
         $('chat-min').addEventListener('click', reduireChat);
-        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('conv-panel').hidden) reduireChat(); });
+        $('chat-agrandir').addEventListener('click', () => agrandirChat(!$('conv-panel').classList.contains('grand')));
+        $('chat-fond').addEventListener('click', () => agrandirChat(false));
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape' || $('conv-panel').hidden || document.querySelector('dialog[open]')) return;
+            if ($('conv-panel').classList.contains('grand')) agrandirChat(false); else reduireChat();
+        });
         $('btn-test').hidden = true;
         $('journal').innerHTML = '<li class="muted">Les échanges avec l\'agent s\'afficheront ici.</li>';
         $('actions-panel').hidden = false;
