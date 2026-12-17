@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Admin — Comptes | EuphorIA</title>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading page-admin">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <div class="cloche-zone">
+                <button class="cloche" id="cloche" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="cloche-menu" aria-label="Notifications : aucune nouvelle demande">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>
+                    <span class="cloche-nb" id="cloche-nb" hidden>0</span>
+                </button>
+                <div class="cloche-menu" id="cloche-menu" hidden>
+                    <p class="cloche-titre">📥 Messages des agences</p>
+                    <ul id="cloche-liste"></ul>
+                    <button class="btn-lien" id="cloche-tout" type="button">Voir la boîte de réception</button>
+                </div>
+            </div>
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
+        <section class="welcome">
+            <p class="eyebrow">Espace admin</p>
+            <h1>Agences et accès</h1>
+            <p class="lead">Ajoutez l'adresse de connexion d'une agence (compte Google) pour lui ouvrir l'espace client.</p>
+        </section>
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — les modifications ne sont pas enregistrées.</p>
+        <div class="blocs" id="blocs">
+            <section class="card bloc plein" data-bloc="synthese" aria-labelledby="t-synthese">
+                <div class="bloc-tete"><h2 id="t-synthese">📈 Synthèse</h2>
+                    <div class="bloc-outils">
+                        <a class="btn-small" id="lien-publications" href="publications.html">📰 Publications des agences</a>
+                        <a class="btn-small" id="lien-statistiques" href="statistiques.html">📊 Statistiques</a>
+                    </div>
+                </div>
+                <div class="bloc-corps">
+                    <div class="admin-stats" id="admin-stats" aria-live="polite"></div>
+                </div>
+            </section>
+
+            <section class="card bloc plein" data-bloc="echeances" id="bloc-echeances" aria-labelledby="t-echeances">
+                <div class="bloc-tete">
+                    <h2 id="t-echeances">⏰ Échéances des contrats <span class="muted bloc-compte" id="ech-nb"></span></h2>
+                    <div class="bloc-outils"><button class="btn-small" id="rappels-ouvrir" type="button" title="Rappels automatiques par e-mail">⚙️ Rappels</button></div>
+                </div>
+                <div class="bloc-corps">
+                    <p class="ech-etat" id="rappels-etat">Rappels automatiques : …</p>
+                    <ul class="ech-liste" id="ech-liste"><li class="muted">Chargement…</li></ul>
+                </div>
+            </section>
+
+            <section class="card bloc plein" data-bloc="erreurs" id="erreurs" aria-labelledby="t-erreurs">
+                <div class="bloc-tete">
+                    <h2 id="t-erreurs">🚨 Erreurs des agents <span class="hist-nb danger" id="err-nb" hidden></span></h2>
+                    <div class="bloc-outils"><button class="btn-small" type="button" id="err-actualiser">↻ Actualiser</button></div>
+                </div>
+                <div class="bloc-corps">
+                    <div class="filtres-barre">
+                        <label><span class="sr-only">Afficher</span>
+                            <select id="err-filtre" aria-label="Erreurs affichées">
+                                <option value="nonvues">Non vues</option>
+                                <option value="">Toutes (30 jours)</option>
+                            </select>
+                        </label>
+                        <label><span class="sr-only">Agence</span><select id="err-agence" aria-label="Agence"><option value="">Toutes les agences</option></select></label>
+                        <button class="btn-lien" type="button" id="err-tout-vu">✓ Tout marquer comme vu</button>
+                        <button class="btn-lien link-danger" type="button" id="err-effacer">🗑 Effacer les erreurs vues</button>
+                    </div>
+                    <p class="err-frequentes" id="err-frequentes"></p>
+                    <ul class="err-liste" id="err-liste"><li class="muted">Chargement…</li></ul>
+                    <p class="hint">Enregistrées automatiquement quand un agent échoue chez une agence (n8n injoignable, réponse en erreur, envoi de vidéo raté, accès refusé…). Gardées 30 jours à l'affichage.</p>
+                </div>
+            </section>
+
+            <section class="card bloc plein" data-bloc="paiements" id="paiements" aria-labelledby="t-paiements">
+                <div class="bloc-tete">
+                    <h2 id="t-paiements">💶 Paiements <span class="hist-nb danger" id="pai-retard-nb" hidden></span></h2>
+                    <div class="bloc-outils"><button class="btn-small btn-ajout" id="pai-ajouter" type="button">＋ Ajouter un paiement</button></div>
+                </div>
+                <div class="bloc-corps">
+                    <div class="filtres-barre">
+                        <label>Mois <input type="month" id="pai-mois"></label>
+                        <label><span class="sr-only">Statut</span>
+                            <select id="pai-statut" aria-label="Statut des paiements">
+                                <option value="">Tous les statuts</option>
+                                <option value="a_payer">🕓 À payer</option>
+                                <option value="paye">✅ Payés</option>
+                                <option value="retard">⚠️ En retard (tous les mois)</option>
+                            </select>
+                        </label>
+                        <button class="btn-small" type="button" id="pai-generer" title="Crée un paiement « à payer » pour chaque agence active qui a une formule, s'il n'existe pas encore pour ce mois">⚡ Créer les paiements du mois</button>
+                        <button class="btn-lien" type="button" data-export="paiements">⬇️ Export CSV</button>
+                    </div>
+                    <div class="pai-totaux" id="pai-totaux"></div>
+                    <ul class="pai-liste" id="pai-liste"><li class="muted">Chargement…</li></ul>
+                </div>
+            </section>
+
+            <section class="card bloc plein" data-bloc="boite" id="boite" aria-labelledby="t-boite">
+                <div class="bloc-tete">
+                    <h2 id="t-boite">📥 Boîte de réception <span class="hist-nb" id="boite-nonlues" hidden></span></h2>
+                    <div class="bloc-outils"><button class="btn-small" id="notif-ouvrir" type="button" title="Adresse qui reçoit les nouvelles demandes par e-mail">📧 <span id="notif-adresse">E-mail de notification</span></button></div>
+                </div>
+                <div class="bloc-corps">
+                    <div class="boite-barre">
+                        <div class="doc-filtres" id="boite-types" role="tablist" aria-label="Type de demande"></div>
+                        <label class="boite-statut"><span class="sr-only">Rechercher une demande</span>
+                            <input type="search" id="boite-recherche" placeholder="🔍 Sujet, message, e-mail…" autocomplete="off">
+                        </label>
+                        <label class="boite-statut"><span class="sr-only">Agence</span>
+                            <select id="boite-agence" aria-label="Agence"><option value="">Toutes les agences</option></select>
+                        </label>
+                        <label class="boite-statut"><span class="sr-only">Assignée à</span>
+                            <select id="boite-assigne" aria-label="Assignée à"><option value="">Tous les responsables</option></select>
+                        </label>
+                        <label class="boite-statut"><span class="sr-only">Afficher</span>
+                            <select id="boite-statut" aria-label="Statut affiché">
+                                <option value="ouvertes">Ouvertes (reçues + en cours)</option>
+                                <option value="">Toutes</option>
+                                <option value="nouveau">Reçues</option>
+                                <option value="en_cours">En cours</option>
+                                <option value="resolu">Résolues</option>
+                            </select>
+                        </label>
+                    </div>
+                    <ul class="boite-liste" id="boite-liste" aria-live="polite"><li class="muted">Chargement…</li></ul>
+                </div>
+            </section>
+
+
+
+            <section class="card bloc plein" data-bloc="comptes" aria-labelledby="t-comptes">
+                <div class="bloc-tete">
+                    <h2 id="t-comptes">👥 Comptes <span class="muted bloc-compte" id="count"></span></h2>
+                    <div class="bloc-outils"><button class="btn-small btn-ajout" id="compte-ajouter" type="button">＋ Ajouter un compte</button></div>
+                </div>
+                <div class="bloc-corps">
+                    <div class="filtres-barre" role="search">
+                        <label class="filtre-recherche"><span class="sr-only">Rechercher un compte</span>
+                            <input type="search" id="comptes-recherche" placeholder="🔍 Rechercher : e-mail, agence, contact, téléphone, TVA, notes…" autocomplete="off">
+                        </label>
+                        <label><span class="sr-only">Filtrer les comptes</span>
+                            <select id="comptes-filtre" aria-label="Filtrer les comptes">
+                                <option value="">Tous les comptes</option>
+                                <option value="agences">🏢 Agences (comptes principaux)</option>
+                                <option value="admins">🛡️ Admins</option>
+                                <option value="suspendus">⛔ Accès suspendu</option>
+                                <option value="bientot">⏰ Contrat finissant sous 30 j</option>
+                                <option value="expire">⛔ Contrat expiré</option>
+                                <option value="sans-agent">📭 Aucun agent au contrat</option>
+                                <option value="sans2fa">🔐 2FA à configurer</option>
+                                <option value="inactif">💤 Sans connexion depuis 30 j</option>
+                            </select>
+                        </label>
+                        <label><span class="sr-only">Formule</span>
+                            <select id="comptes-formule" aria-label="Filtrer par formule"><option value="">Toutes les formules</option></select>
+                        </label>
+                        <button class="btn-lien" type="button" id="comptes-effacer" hidden>✕ Effacer les filtres</button>
+                        <small class="muted" id="comptes-resultat" aria-live="polite"></small>
+                    </div>
+                    <div class="table-scroll">
+                        <table class="table">
+                            <thead><tr><th>E-mail</th><th>Agence</th><th>Rôle</th><th>Contrat</th><th>Activité</th><th>Sécurité</th><th>Accès</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                            <tbody id="comptes"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card bloc plein" data-bloc="documents" id="bloc-documents" aria-labelledby="t-documents">
+                <div class="bloc-tete"><h2 id="t-documents">📄 Gestion des documents</h2></div>
+                <div class="bloc-corps">
+                    <label class="gdoc-choix">Agence
+                        <select id="gdoc-agence"><option value="">— Choisir une agence —</option></select>
+                    </label>
+                    <p class="hint" id="gdoc-aide">Choisissez une agence pour voir ses documents et en ajouter. Ils apparaissent dans « Mes documents » de son espace.</p>
+                    <div class="gdoc-grille">
+                        <div>
+                            <h3 class="gdoc-titre">Documents de l'agence <span class="muted" id="gdoc-nb"></span></h3>
+                            <ul class="doc-liste" id="gdoc-liste"><li class="doc-vide">Aucune agence choisie.</li></ul>
+                        </div>
+                        <form id="form-doc" autocomplete="off">
+                            <fieldset class="doc-ajout" id="gdoc-ajout" disabled>
+                            <legend>Ajouter un document</legend>
+                            <div class="dlg-ligne">
+                                <label>Titre <input name="titre" type="text" maxlength="120" placeholder="Facture décembre 2026"/></label>
+                                <label>Type
+                                    <select name="type">
+                                        <option value="facture">💶 Facture</option>
+                                        <option value="devis">🧾 Devis</option>
+                                        <option value="contrat">✍️ Contrat</option>
+                                        <option value="rgpd">🛡️ Accord RGPD</option>
+                                        <option value="autre">📄 Autre</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <label>Lien (Google Drive ou autre, accessible à l'agence) <input name="url" type="url" pattern="https://.+" placeholder="https://drive.google.com/file/d/…"/></label>
+                            <div class="dlg-ligne">
+                                <label>Date <input name="date" type="date"/></label>
+                                <label>Montant € (facultatif) <input name="montant" type="number" min="0" step="0.01"/></label>
+                            </div>
+                            <button class="btn-small" type="button" id="doc-ajouter">＋ Ajouter</button>
+                        </fieldset>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card bloc plein" data-bloc="formules" aria-labelledby="t-formules">
+                <div class="bloc-tete">
+                    <h2 id="t-formules">📦 Formules de contrat</h2>
+                    <div class="bloc-outils"><button class="btn-small" id="formule-ajouter" type="button">＋ Nouvelle formule</button></div>
+                </div>
+                <div class="bloc-corps">
+                    <p class="hint">Une formule coche d'un coup les agents d'une agence et calcule la date de fin du contrat. Le contrat reste modifiable agent par agent.</p>
+                    <div class="table-scroll">
+                        <table class="table">
+                            <thead><tr><th>Formule</th><th>Prix</th><th>Durée</th><th>Agents inclus</th><th>Agences</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                            <tbody id="formules"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            <section class="card bloc plein" data-bloc="sauvegarde" aria-labelledby="t-sauvegarde">
+                <div class="bloc-tete"><h2 id="t-sauvegarde">💾 Sauvegarde et exports</h2></div>
+                <div class="bloc-corps">
+                    <p class="sauv-etat" id="sauv-etat">Dernière sauvegarde : …</p>
+                    <div class="sauv-grille">
+                        <div class="sauv-carte">
+                            <h3>Sauvegarde complète</h3>
+                            <p class="hint">Un fichier JSON avec toutes les données de l'espace client : comptes, contrats, historique des publications, documents, demandes, formules, réglages et journal. À ranger dans un dossier Drive privé (par exemple « EuphorIA / Sauvegardes »), une fois par mois au moins.</p>
+                            <button class="btn" type="button" id="sauv-complete">💾 Télécharger la sauvegarde</button>
+                            <small class="sauv-progression" id="sauv-progression" aria-live="polite"></small>
+                        </div>
+                        <div class="sauv-carte">
+                            <h3>Exports Excel (CSV)</h3>
+                            <p class="hint">Pour la comptabilité ou un suivi dans un tableur : s'ouvrent directement dans Excel.</p>
+                            <div class="sauv-boutons">
+                                <button class="btn-small" type="button" data-export="comptes">👥 Comptes et contrats</button>
+                                <button class="btn-small" type="button" data-export="demandes">💬 Demandes</button>
+                                <button class="btn-small" type="button" data-export="documents">📄 Documents</button>
+                                <button class="btn-small" type="button" data-export="formules">📦 Formules</button>
+                                <button class="btn-small" type="button" data-export="paiements">💶 Paiements</button>
+                            </div>
+                        </div>
+                        <div class="sauv-carte">
+                            <h3>🧹 Libérer de la place</h3>
+                            <p class="hint">Supprime les données qui ne servent plus, pour rester dans le quota gratuit de Firestore. Les publications, brouillons, comptes, documents et paiements ne sont jamais touchés. Faites une sauvegarde avant.</p>
+                            <div class="net-choix">
+                                <label><input type="checkbox" id="net-erreurs" checked> Erreurs des agents</label>
+                                <label><input type="checkbox" id="net-historique" checked> Historique des agences : échecs, rejets et demandes restées « en attente »</label>
+                                <label><input type="checkbox" id="net-demandes"> Demandes résolues (avec leurs messages)</label>
+                                <label><input type="checkbox" id="net-journal"> Journal des actions admin</label>
+                            </div>
+                            <label>Plus vieux que
+                                <select id="net-jours">
+                                    <option value="30">30 jours</option>
+                                    <option value="90" selected>3 mois</option>
+                                    <option value="180">6 mois</option>
+                                    <option value="365">1 an</option>
+                                </select>
+                            </label>
+                            <div class="sauv-boutons">
+                                <button class="btn-small" type="button" id="net-analyser">🔍 Compter</button>
+                                <button class="btn-small link-danger" type="button" id="net-supprimer" disabled>🗑 Supprimer</button>
+                            </div>
+                            <small class="sauv-progression" id="net-etat" aria-live="polite"></small>
+                        </div>
+                    </div>
+                    <p class="hint">⚠️ Ces fichiers contiennent des données personnelles des agences : ne les envoyez pas par e-mail et ne les mettez pas sur le dépôt GitHub.</p>
+                </div>
+            </section>
+
+            <section class="card bloc plein" data-bloc="journal" aria-labelledby="t-journal">
+                <div class="bloc-tete">
+                    <h2 id="t-journal">🧾 Journal des actions admin <span class="muted bloc-compte" id="journal-nb"></span></h2>
+                    <div class="bloc-outils">
+                        <button class="btn-small" id="journal-actualiser" type="button" title="Actualiser">↻</button>
+                        <button class="btn-small" id="journal-exporter" type="button">⬇️ Exporter (CSV)</button>
+                    </div>
+                </div>
+                <div class="bloc-corps">
+                    <div class="journal-filtres">
+                        <select id="journal-qui" aria-label="Admin"><option value="">Tous les admins</option></select>
+                        <select id="journal-type" aria-label="Type d'action"><option value="">Toutes les actions</option></select>
+                        <input id="journal-recherche" type="search" placeholder="Rechercher une agence, une formule…" aria-label="Rechercher"/>
+                    </div>
+                    <ol class="journal-liste" id="journal-liste"><li class="muted">Chargement…</li></ol>
+                    <p class="hint">Chaque action faite dans l'admin est enregistrée ici (qui, quoi, quand, sur quel compte). Le journal ne peut être ni modifié ni effacé.</p>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Ajouter ou modifier un accès -->
+<dialog class="dlg" id="dlg-compte" aria-labelledby="dlg-compte-titre">
+    <form id="form-compte" autocomplete="off">
+        <h2 id="dlg-compte-titre">➕ Ajouter ou modifier un accès</h2>
+        <label>Type de compte
+            <select name="rattache"></select>
+        </label>
+        <label>Adresse e-mail <input name="email" type="email" required placeholder="contact@agence.be"/></label>
+        <label>Nom de l'agence <input name="agence" type="text" required maxlength="80" placeholder="Agence Exemple"/></label>
+        <label>Rôle
+            <select name="role">
+                <option value="agence">Agence</option>
+                <option value="admin">Admin</option>
+            </select>
+        </label>
+        <label class="case-invit"><input type="checkbox" name="inviter" checked> ✉️ Envoyer l'invitation par e-mail à un nouveau compte (lien de connexion + étapes de la double authentification)</label>
+        <details class="invit-message">
+            <summary>Ajouter un mot personnel à l'invitation</summary>
+            <textarea name="message" rows="3" maxlength="2000" placeholder="Bonjour Marie, comme convenu au téléphone…"></textarea>
+        </details>
+        <p class="hint" id="compte-aide">Si l'adresse existe déjà, son agence et son rôle sont mis à jour. Pour un nouveau compte, la fenêtre des agents du contrat s'ouvre ensuite.</p>
+        <div class="dlg-actions">
+            <button class="btn-small" type="button" data-fermer>Annuler</button>
+            <button class="btn" type="submit">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Paiement : ajout, modification, encaissement -->
+<dialog class="dlg" id="dlg-paiement" aria-labelledby="dlg-paiement-titre">
+    <form id="form-paiement" autocomplete="off">
+        <h2 id="dlg-paiement-titre">💶 Paiement</h2>
+        <label>Agence <select name="compte" required></select></label>
+        <label>Libellé <input name="libelle" maxlength="120" required placeholder="Abonnement Essentiel"></label>
+        <div class="dlg-ligne">
+            <label>Mois concerné <input name="periode" type="month" required></label>
+            <label>Montant (€) <input name="montant" type="number" min="0" step="0.01" required></label>
+        </div>
+        <div class="dlg-ligne">
+            <label>Échéance <input name="echeance" type="date" required></label>
+            <label>Communication <input name="communication" maxlength="40" placeholder="+++123/4567/89012+++"></label>
+        </div>
+        <fieldset class="pai-encaisse">
+            <legend><label class="case-invit"><input type="checkbox" name="paye"> Paiement reçu</label></legend>
+            <div class="dlg-ligne">
+                <label>Reçu le <input name="payeLe" type="date"></label>
+                <label>Mode
+                    <select name="mode">
+                        <option value="virement">Virement</option>
+                        <option value="domiciliation">Domiciliation</option>
+                        <option value="carte">Carte / Bancontact</option>
+                        <option value="especes">Espèces</option>
+                        <option value="autre">Autre</option>
+                    </select>
+                </label>
+            </div>
+        </fieldset>
+        <label>Note interne <textarea name="note" rows="2" maxlength="1000" placeholder="Facture n°…, relance envoyée le…"></textarea></label>
+        <p class="hint">Le montant proposé est le prix de la formule (HT) : ajustez-le si vous facturez la TVA.</p>
+        <div class="dlg-actions">
+            <button class="link-danger" type="button" id="pai-supprimer">Supprimer</button>
+            <button class="btn-small" type="button" data-fermer>Annuler</button>
+            <button class="btn" type="submit">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Réponses types -->
+<dialog class="dlg dlg-large" id="dlg-reponses" aria-labelledby="dlg-reponses-titre">
+    <form id="form-rt" autocomplete="off">
+        <h2 id="dlg-reponses-titre">📋 Réponses types</h2>
+        <p class="hint">Textes prêts à l'emploi pour répondre aux demandes. <code>{agence}</code>, <code>{sujet}</code> et <code>{date}</code> sont remplacés automatiquement.</p>
+        <ul class="rt-liste" id="rt-liste"></ul>
+        <fieldset class="rt-edition">
+            <legend id="rt-legende">Nouvelle réponse type</legend>
+            <div class="dlg-ligne">
+                <label>Titre <input name="titre" maxlength="80" required placeholder="Problème résolu"></label>
+                <label>Proposée pour
+                    <select name="type">
+                        <option value="">Toutes les demandes</option>
+                        <option value="probleme">🛠️ Problèmes</option>
+                        <option value="modification">✏️ Modifications</option>
+                        <option value="contact">💬 Questions</option>
+                    </select>
+                </label>
+            </div>
+            <label>Texte <textarea name="texte" rows="6" maxlength="5000" required></textarea></label>
+            <div class="dlg-actions">
+                <button class="btn-small" type="button" id="rt-nouveau">Vider</button>
+                <button class="btn" type="submit">Enregistrer</button>
+            </div>
+        </fieldset>
+        <div class="dlg-actions">
+            <button class="btn-small" type="button" id="rt-base" hidden>➕ Ajouter les réponses de base</button>
+            <button class="btn-small" type="button" data-fermer>Fermer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Rappels de fin de contrat -->
+<dialog class="dlg" id="dlg-rappels" aria-labelledby="dlg-rappels-titre">
+    <form id="form-rappels" autocomplete="off">
+        <h2 id="dlg-rappels-titre">⏰ Rappels de fin de contrat</h2>
+        <p class="hint">Chaque matin vers 8 h, un e-mail récapitulatif est envoyé à l'adresse de notification (<strong id="rappels-adresse">…</strong>) quand un contrat atteint un des paliers cochés.</p>
+        <label class="case-invit"><input type="checkbox" name="actif"> Activer les rappels automatiques</label>
+        <fieldset class="rappels-paliers">
+            <legend>Prévenir</legend>
+            <label><input type="checkbox" name="palier" value="60"> 60 jours avant</label>
+            <label><input type="checkbox" name="palier" value="30"> 30 jours avant</label>
+            <label><input type="checkbox" name="palier" value="14"> 14 jours avant</label>
+            <label><input type="checkbox" name="palier" value="7"> 7 jours avant</label>
+            <label><input type="checkbox" name="palier" value="1"> la veille</label>
+            <label><input type="checkbox" name="palier" value="0"> le dernier jour</label>
+        </fieldset>
+        <label class="case-invit"><input type="checkbox" name="agences"> Prévenir aussi l'agence (tous ses utilisateurs), avec réponse vers l'adresse de notification</label>
+        <p class="hint">Un message « contrat expiré » part aussi le lendemain de la fin. Un même rappel n'est jamais envoyé deux fois ; si vous prolongez le contrat, les rappels repartent de zéro.</p>
+        <div class="dlg-actions">
+            <button class="btn-small" type="button" id="rappels-tester">▶ Vérifier maintenant</button>
+            <button class="btn-small" type="button" data-fermer>Annuler</button>
+            <button class="btn" type="submit">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Adresse qui reçoit les demandes par e-mail -->
+<dialog class="dlg" id="dlg-notif" aria-labelledby="dlg-notif-titre">
+    <form id="form-notif" autocomplete="off">
+        <h2 id="dlg-notif-titre">📧 E-mail de notification</h2>
+        <label>Les nouvelles demandes des agences sont envoyées à
+            <input name="emailAdmin" type="email" placeholder="contact@euphor-ia.be" required/>
+        </label>
+        <div class="dlg-actions">
+            <button class="btn-small" type="button" data-fermer>Annuler</button>
+            <button class="btn" type="submit">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Supprimer définitivement un compte -->
+<dialog class="dlg" id="dlg-suppr" aria-labelledby="dlg-suppr-titre">
+    <form id="form-suppr" autocomplete="off">
+        <h2 id="dlg-suppr-titre">🗑️ Supprimer définitivement le compte</h2>
+        <p class="hint" id="suppr-pour"></p>
+        <div class="suppr-resume" id="suppr-resume">Inventaire des données…</div>
+        <p class="suppr-export">
+            <button class="btn-small" type="button" id="suppr-exporter">⬇️ Télécharger ses données (JSON)</button>
+            <small class="muted">Conseillé avant de supprimer (RGPD : droit à la portabilité, preuve de suppression).</small>
+        </p>
+        <label>Pour confirmer, tapez l'adresse e-mail du compte
+            <input name="confirmation" type="text" spellcheck="false" autocomplete="off"/>
+        </label>
+        <p class="suppr-etat" id="suppr-etat" aria-live="polite"></p>
+        <div class="dlg-actions">
+            <button class="btn-small" type="button" data-fermer>Annuler</button>
+            <button class="btn btn-danger" type="submit" id="suppr-ok" disabled>Supprimer définitivement</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Discussion avec l'agence, statut et suivi d'une demande -->
+<dialog class="dlg dlg-large" id="dlg-demande" aria-labelledby="dlg-demande-titre">
+    <form method="dialog" id="form-reponse">
+        <h2 id="dlg-demande-titre"></h2>
+        <p class="hint" id="dlg-demande-meta"></p>
+        <ul class="conv chat-fil" id="dlg-fil" role="log" aria-label="Messages de la discussion" tabindex="0"></ul>
+        <p class="chat-info" id="dlg-chat-info" role="status" hidden></p>
+        <div class="rt-barre">
+            <label><span class="sr-only">Réponse type</span>
+                <select id="rt-choix" aria-label="Insérer une réponse type"><option value="">📋 Insérer une réponse type…</option></select>
+            </label>
+            <button class="btn-lien" type="button" id="rt-sauver" title="Garder le texte actuel comme réponse type">💾 Enregistrer comme réponse type</button>
+            <button class="btn-lien" type="button" id="rt-gerer">⚙️ Gérer</button>
+        </div>
+        <div class="conv-form chat-saisie">
+            <textarea name="reponse" rows="2" maxlength="5000" aria-label="Votre message à l'agence" placeholder="Répondre à l'agence… (Maj + Entrée pour aller à la ligne)"></textarea>
+            <button class="btn" type="button" id="dlg-chat-envoyer">Envoyer</button>
+        </div>
+        <label class="case-invit"><input type="checkbox" name="prevenir" checked> <span>✉️ Prévenir par e-mail (<span id="dlg-prevenir-qui"></span>) si l'agence n'a pas la discussion sous les yeux</span></label>
+        <details class="dlg-traces" id="dlg-traces" hidden>
+            <summary>🧭 Les <span id="dlg-traces-nb">20</span> dernières actions de l'agence sur le site</summary>
+            <ol class="traces-liste" id="dlg-traces-liste"></ol>
+            <p class="hint" id="dlg-traces-nav"></p>
+        </details>
+        <div class="dlg-ligne">
+        <label>Statut
+            <select name="statut">
+                <option value="nouveau">📨 Reçue</option>
+                <option value="en_cours">⏳ En cours</option>
+                <option value="resolu">✅ Résolue</option>
+            </select>
+        </label>
+        <label>📌 Responsable
+            <select name="assigne"></select>
+        </label>
+        </div>
+        <details class="notes-internes" id="notes-internes">
+            <summary>🔒 Notes internes <span class="muted" id="notes-nb"></span> <small class="muted">— jamais visibles par l'agence</small></summary>
+            <ul class="notes-liste" id="notes-liste"></ul>
+            <div class="notes-ajout">
+                <textarea id="note-texte" rows="2" maxlength="2000" placeholder="Ex. : appelé l'agence, attend le retour de Goran, lié au bug Drive…"></textarea>
+                <button class="btn-small" type="button" id="note-ajouter">Ajouter la note</button>
+            </div>
+        </details>
+        <div class="dlg-actions">
+            <button class="link-danger" value="supprimer" type="submit" formnovalidate>Supprimer</button>
+            <button class="btn-small" value="annuler" type="submit" formnovalidate>Fermer</button>
+            <button class="btn" value="ok" type="submit">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+
+<!-- Créer / modifier une formule -->
+<dialog class="dlg" id="dlg-formule" aria-labelledby="dlg-formule-titre">
+    <form method="dialog" id="form-formule">
+        <h2 id="dlg-formule-titre">Formule de contrat</h2>
+        <input type="hidden" name="id"/>
+        <label>Nom <input name="nom" type="text" required maxlength="40" placeholder="Essentiel"/></label>
+        <div class="dlg-ligne">
+            <label>Prix (€ HT / mois) <input name="prix" type="number" min="0" step="1" required placeholder="149"/></label>
+            <label>Durée (mois) <input name="dureeMois" type="number" min="0" step="1" required placeholder="12"/></label>
+        </div>
+        <p class="hint">Durée 0 = sans date de fin.</p>
+        <fieldset class="formule-agents"><legend>Agents inclus</legend><div id="formule-agents"></div></fieldset>
+        <label>Description (facultatif) <input name="description" type="text" maxlength="120" placeholder="Réseaux sociaux + e-mail"/></label>
+        <div class="dlg-actions">
+            <button class="btn-small" value="annuler" type="submit" formnovalidate>Annuler</button>
+            <button class="btn" value="ok" type="submit">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Réinitialiser la double authentification -->
+<dialog class="dlg" id="dlg-2fa" aria-labelledby="dlg-2fa-titre">
+    <form method="dialog">
+        <h2 id="dlg-2fa-titre">Réinitialiser la double authentification</h2>
+        <p class="hint" id="dlg-2fa-pour"></p>
+        <ol class="mfa-liste">
+            <li>Ouvrez <a id="dlg-2fa-lien" href="https://console.firebase.google.com/project/euphoria-f9755/authentication/users" target="_blank" rel="noopener">Firebase → Authentication → Users</a>.</li>
+            <li>Cherchez l'adresse <strong id="dlg-2fa-email"></strong>, puis menu ⋮ → <strong>Supprimer le compte</strong>.</li>
+            <li>Revenez ici et cliquez sur « C'est fait ».</li>
+        </ol>
+        <p class="hint">Le contrat, l'historique et les réglages de l'agence sont conservés. À sa prochaine connexion, elle scannera un nouveau QR code.</p>
+        <div class="dlg-actions">
+            <button class="btn-small" value="annuler" type="submit">Annuler</button>
+            <button class="btn" value="ok" type="submit">C'est fait</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Fiche agence -->
+<dialog class="dlg dlg-large dlg-fiche" id="dlg-fiche" aria-labelledby="fiche-titre">
+    <form id="form-fiche">
+        <div class="fiche-tete">
+            <div>
+                <h2 id="fiche-titre">Fiche agence</h2>
+                <p class="hint"><span id="fiche-email"></span></p>
+                <div class="fiche-pills" id="fiche-pills"></div>
+            </div>
+        </div>
+        <div class="fiche-raccourcis">
+            <a class="btn-small" id="fiche-voir" href="#">👁️ Voir son espace</a>
+            <button class="btn-small" type="button" id="fiche-agents">📦 Contrat et agents</button>
+            <button class="btn-small" type="button" id="fiche-docs">📄 Documents</button>
+            <a class="btn-small" id="fiche-publications" href="#">📰 Publications</a>
+            <a class="btn-small" id="fiche-ecrire" href="#">✉️ Écrire un e-mail</a>
+        </div>
+        <div class="fiche-resume" id="fiche-resume"></div>
+
+        <div id="fiche-bloc-utilisateurs">
+            <h3 class="fiche-h3">👥 Utilisateurs de l'agence</h3>
+            <ul class="fiche-utilisateurs" id="fiche-utilisateurs"></ul>
+            <button class="btn-small" type="button" id="fiche-ajouter-utilisateur">＋ Ajouter un utilisateur</button>
+        </div>
+
+        <div id="fiche-bloc-coord">
+            <h3 class="fiche-h3">📇 Coordonnées <small class="muted">— remplies par l'agence, lecture seule</small></h3>
+            <dl class="fiche-coord" id="fiche-coord"></dl>
+            <p class="hint" id="fiche-coord-maj"></p>
+        </div>
+        <label class="fiche-notes">🔒 Notes internes <small class="muted">(jamais visibles par l'agence)</small>
+            <textarea name="notes" rows="4" maxlength="5000" placeholder="Historique commercial, préférences, points d'attention…"></textarea>
+        </label>
+
+        <div class="fiche-listes">
+            <div>
+                <h3 class="fiche-h3">Dernières demandes</h3>
+                <ul class="fiche-liste" id="fiche-demandes"></ul>
+            </div>
+            <div id="fiche-bloc-docs">
+                <h3 class="fiche-h3">Documents</h3>
+                <ul class="fiche-liste" id="fiche-documents"></ul>
+            </div>
+        </div>
+        <p class="hint" id="fiche-maj"></p>
+        <div class="dlg-actions">
+            <button class="btn-small" type="button" id="fiche-fermer">Fermer</button>
+            <button class="btn" type="submit" id="fiche-ok">Enregistrer les notes</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Agents inclus dans le contrat d'une agence -->
+<dialog class="dlg" id="dlg-agents" aria-labelledby="dlg-agents-titre">
+    <form method="dialog" id="form-agents">
+        <h2 id="dlg-agents-titre">Agents du contrat</h2>
+        <p class="hint" id="dlg-agents-pour"></p>
+        <label class="agents-formule">Formule
+            <select id="agents-formule"></select>
+        </label>
+        <ul class="agents-contrat" id="agents-contrat"></ul>
+        <p class="hint">Cochez les agents prévus au contrat. Sans date de fin, l'accès reste ouvert jusqu'à ce que vous le retiriez ; avec une date de fin, il se ferme automatiquement le lendemain.<br>
+            <strong>Webhook n8n</strong> : adresse de production du workflow de cette agence. Laissez vide pour utiliser l'adresse par défaut du site.</p>
+        <div class="dlg-actions">
+            <button class="btn-small" value="annuler" type="submit" formnovalidate>Annuler</button>
+            <button class="btn" value="ok" type="submit">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+    </div>
+</footer>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

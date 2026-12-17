@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Mes demandes | EuphorIA</title>
+    <meta name="description" content="Contactez EuphorIA et suivez vos demandes."/>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
+        <section class="welcome">
+            <p class="eyebrow">Support</p>
+            <h1>💬 Contacter EuphorIA</h1>
+            <p class="lead">Demandez une modification, signalez un problème ou posez une question. Une discussion s'ouvre alors avec notre équipe, ici même.</p>
+        </section>
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives.</p>
+        <section class="card panel">
+            <h2>Nouvelle demande</h2>
+            <form id="form-demande" class="form-demande" novalidate>
+                <div class="dem-types" role="radiogroup" aria-label="Type de demande" id="dem-types">
+                    <button type="button" role="radio" data-type="modification"><span aria-hidden="true">✏️</span> Demander une modification</button>
+                    <button type="button" role="radio" data-type="probleme"><span aria-hidden="true">🛠️</span> Signaler un problème</button>
+                    <button type="button" role="radio" data-type="contact"><span aria-hidden="true">💬</span> Poser une question</button>
+                </div>
+                <p class="hint" id="dem-aide"></p>
+                <div class="dem-ligne">
+                    <label>Sujet <input name="sujet" type="text" maxlength="140" required placeholder="En quelques mots"/></label>
+                    <label id="dem-agent-champ">Agent concerné
+                        <select name="agent">
+                            <option value="reseaux">📣 Agent réseaux sociaux</option>
+                            <option value="email">🤖 Agent e-mail</option>
+                            <option value="">Général / autre</option>
+                        </select>
+                    </label>
+                    <label id="dem-urgence-champ">Urgence
+                        <select name="urgence">
+                            <option value="normale">Normale (sous 48 h)</option>
+                            <option value="haute">Urgente : l'agent ne fonctionne plus</option>
+                        </select>
+                    </label>
+                </div>
+                <label>Message <textarea name="message" rows="6" maxlength="5000" required placeholder="Décrivez votre demande…"></textarea></label>
+                <div class="dem-actions">
+                    <small class="muted" id="dem-compteur">0 / 5000</small>
+                    <button class="btn" type="submit" id="dem-envoyer">Envoyer la demande</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card panel">
+            <div class="panel-head">
+                <h2>Mes discussions</h2>
+                <span class="muted" id="dem-nb"></span>
+            </div>
+            <ul class="dem-liste" id="dem-liste" aria-live="polite"><li class="muted">Chargement…</li></ul>
+        </section>
+    </main>
+</div>
+
+<!-- Discussion avec EuphorIA : s'ouvre après l'envoi d'une demande, ou depuis la liste -->
+<dialog class="dlg dlg-large dlg-chat" id="dlg-chat" aria-labelledby="chat-titre">
+    <div class="chat-tete">
+        <div>
+            <h2 id="chat-titre"></h2>
+            <p class="hint" id="chat-meta"></p>
+        </div>
+        <span class="pill" id="chat-statut"></span>
+        <button class="btn-small" type="button" id="chat-fermer">Fermer</button>
+    </div>
+    <ul class="conv chat-fil" id="chat-fil" role="log" aria-label="Messages de la discussion" tabindex="0"></ul>
+    <p class="chat-note" id="chat-note"></p>
+    <p class="chat-info" id="chat-info" role="status" hidden></p>
+    <div class="conv-form" id="chat-saisie">
+        <textarea id="chat-texte" rows="1" maxlength="5000" aria-label="Votre message" placeholder="Écrivez votre message…"></textarea>
+        <button class="btn" type="button" id="chat-envoyer">Envoyer</button>
+    </div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+    </div>
+</footer>
+<script type="module" src="js/demandes.js"></script>
+</body>
+</html>

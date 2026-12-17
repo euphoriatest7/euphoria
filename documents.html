@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Mes documents | EuphorIA</title>
+    <meta name="description" content="Vos documents EuphorIA."/>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
+        <section class="welcome">
+            <p class="eyebrow">Mes documents</p>
+            <h1>📄 Mes documents</h1>
+            <p class="lead">Vos devis, contrat, accord de traitement des données et factures, ajoutés par EuphorIA.</p>
+        </section>
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives.</p>
+        <section class="card panel">
+            <div class="doc-filtres" id="doc-filtres" role="tablist" aria-label="Type de document"></div>
+            <ul class="doc-liste" id="doc-liste" aria-live="polite"><li class="muted">Chargement…</li></ul>
+        </section>
+        <p class="hint doc-aide">Un document manque ? <a id="doc-demander" href="demandes.html?type=contact">Demandez-le à EuphorIA</a>.</p>
+    </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+    </div>
+</footer>
+<script type="module" src="js/documents.js"></script>
+</body>
+</html>

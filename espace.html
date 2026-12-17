@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Mon espace | EuphorIA</title>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <section class="welcome">
+            <p class="eyebrow">Espace client</p>
+            <h1 id="hello">Bonjour 👋</h1>
+            <p class="lead">Agence : <strong id="agence">…</strong></p>
+        </section>
+
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives, Firebase n'est pas encore configuré.</p>
+
+        <section class="tiles" aria-label="Actions disponibles">
+            <button class="tile" type="button" data-bientot data-cle="email">
+                <span class="tile-icon">🤖</span>
+                <h3>Agent e-mail</h3>
+                <p>État de votre agent e-mail et mise en pause.</p>
+                <span class="badge">Bientôt</span>
+            </button>
+            <a class="tile" href="agent.html?agent=reseaux" data-agent data-cle="reseaux">
+                <span class="tile-icon">📣</span>
+                <h3>Agent réseaux sociaux</h3>
+                <p>Créez vos publications (présentation d'un bien, vidéo, sondage).</p>
+                <span class="badge badge-test">Test</span>
+            </a>
+            <a class="tile" href="statistiques.html" data-lien>
+                <span class="tile-icon">📊</span>
+                <h3>Statistiques</h3>
+                <p>Publications, brouillons et moyennes sur la période de votre choix.</p>
+            </a>
+            <a class="tile" data-agence-seulement href="documents.html" data-lien>
+                <span class="tile-icon">📄</span>
+                <h3>Mes documents</h3>
+                <p>Devis, contrat, accord de traitement des données et factures.</p>
+            </a>
+            <a class="tile" data-agence-seulement href="informations.html" data-lien id="tile-infos">
+                <span class="tile-icon">📇</span>
+                <h3>Mes informations</h3>
+                <p>Personne de contact, téléphone, adresse, numéro de TVA et site web de votre agence.</p>
+            </a>
+            <a class="tile" data-agence-seulement href="demandes.html" data-lien id="tile-contact">
+                <span class="tile-icon">💬</span>
+                <h3>Contacter EuphorIA</h3>
+                <p>Demander une modification, signaler un problème ou poser une question, et suivre nos réponses.</p>
+            </a>
+            <a class="tile tile-admin" id="tile-admin" href="admin.html" hidden>
+                <span class="tile-icon">⚙️</span>
+                <h3>Espace admin</h3>
+                <p>Gérer les agences et leurs accès.</p>
+            </a>
+        </section>
+    </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+    </div>
+</footer>
+<script type="module" src="js/espace.js"></script>
+</body>
+</html>

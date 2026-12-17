@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Publications des agences | EuphorIA</title>
+    <meta name="description" content="Espace admin : toutes les publications des agences."/>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <a class="back" id="back" href="admin.html">← Retour à l'admin</a>
+        <section class="welcome">
+            <p class="eyebrow">Espace admin</p>
+            <h1>📰 Publications des agences</h1>
+            <p class="lead">Tout ce que les agents ont préparé ou publié pour chaque agence, au même endroit.</p>
+        </section>
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives.</p>
+
+        <section class="card panel">
+            <div class="filtres-barre" role="search">
+                <label class="filtre-recherche"><span class="sr-only">Rechercher</span>
+                    <input type="search" id="f-recherche" placeholder="🔍 Titre, texte, agence…" autocomplete="off">
+                </label>
+                <label><span class="sr-only">Période</span>
+                    <select id="f-periode" aria-label="Période">
+                        <option value="7">7 derniers jours</option>
+                        <option value="30" selected>30 derniers jours</option>
+                        <option value="90">90 derniers jours</option>
+                        <option value="365">12 derniers mois</option>
+                    </select>
+                </label>
+                <label><span class="sr-only">Agence</span><select id="f-agence" aria-label="Agence"><option value="">Toutes les agences</option></select></label>
+                <label><span class="sr-only">Statut</span>
+                    <select id="f-statut" aria-label="Statut">
+                        <option value="">Tous les statuts</option>
+                        <option value="publie">✅ Publiées</option>
+                        <option value="programme">🗓 Programmées</option>
+                        <option value="brouillon">📝 Brouillons</option>
+                        <option value="rejete">✕ Rejetées</option>
+                    </select>
+                </label>
+                <label><span class="sr-only">Réseau</span>
+                    <select id="f-reseau" aria-label="Réseau">
+                        <option value="">Tous les réseaux</option>
+                        <option value="facebook">Facebook</option>
+                        <option value="instagram">Instagram</option>
+                    </select>
+                </label>
+                <label><span class="sr-only">Type</span><select id="f-type" aria-label="Type"><option value="">Tous les types</option></select></label>
+                <small class="muted" id="pub-resultat" aria-live="polite"></small>
+            </div>
+            <div class="admin-stats pub-kpis" id="pub-kpis"></div>
+        </section>
+
+        <section class="pub-grille" id="pubs" aria-live="polite"><p class="muted">Chargement…</p></section>
+        <p class="pub-plus-zone"><button class="btn-small" type="button" id="pub-plus" hidden>Afficher plus</button></p>
+    </main>
+</div>
+
+<dialog class="dlg dlg-large" id="dlg-pub" aria-labelledby="d-titre">
+    <div>
+        <p class="hint" id="d-agence"></p>
+        <h2 id="d-titre"></h2>
+        <p class="hint"><span class="hist-statut" id="d-statut"></span> · <span id="d-infos"></span></p>
+        <div class="pub-media" id="d-media"></div>
+        <div class="pub-texte" id="d-texte"></div>
+        <div class="dlg-actions">
+            <a class="btn-small" id="d-stats" href="statistiques.html">📊 Statistiques</a>
+            <a class="btn-small" id="d-voir" href="#">👁️ Voir dans l'espace de l'agence</a>
+            <button class="btn" type="button" data-fermer>Fermer</button>
+        </div>
+    </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+    </div>
+</footer>
+<script type="module" src="js/publications.js"></script>
+</body>
+</html>

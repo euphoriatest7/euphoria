@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>Statistiques | EuphorIA</title>
+    <meta name="description" content="Statistiques de votre agence."/>
+    <link rel="stylesheet" href="css/fonts.css"/>
+    <link rel="stylesheet" href="css/espace.css"/>
+    <link rel="stylesheet" href="css/legal.css"/>
+</head>
+<body class="loading">
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="index.html">Euphor<span>IA</span></a>
+        <div class="user">
+            <span class="user-email" id="user-email"></span>
+            <button class="btn-small" id="logout" type="button">Se déconnecter</button>
+        </div>
+    </header>
+
+    <main>
+        <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
+        <section class="welcome">
+            <p class="eyebrow">Statistiques</p>
+            <h1>📊 Vos statistiques</h1>
+            <p class="lead">Ce que vos agents ont produit, avec les moyennes sur la période choisie.</p>
+        </section>
+        <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives.</p>
+        <section class="card panel stats-periode" aria-label="Période">
+            <div class="periode-choix" role="radiogroup" aria-label="Période analysée" id="periode-choix">
+                <button type="button" role="radio" data-jours="7">7 jours</button>
+                <button type="button" role="radio" data-jours="30">30 jours</button>
+                <button type="button" role="radio" data-jours="90">90 jours</button>
+                <button type="button" role="radio" data-jours="365">1 an</button>
+            </div>
+            <label class="periode-perso">ou les <input type="number" id="periode-jours" min="1" max="730" step="1" inputmode="numeric" aria-label="Nombre de jours"/> derniers jours</label>
+            <label class="stats-agence" id="stats-agence-champ" hidden>Agence
+                <select id="stats-agence"></select>
+            </label>
+            <p class="hint" id="periode-texte"></p>
+        </section>
+
+        <section class="stats-kpis" id="stats-kpis" aria-live="polite"></section>
+
+        <section class="card panel">
+            <div class="panel-head">
+                <h2>Activité jour par jour</h2>
+                <span class="muted" id="activite-legende"></span>
+            </div>
+            <div class="graphe" id="graphe-activite" role="img" aria-label="Publications par jour"></div>
+            <div class="graphe-legende"><span><i class="l-publie"></i>Publiées</span><span><i class="l-programme"></i>Programmées</span><span><i class="l-autre"></i>Brouillons / rejetées</span><span><i class="l-moyenne"></i>Moyenne par jour</span></div>
+        </section>
+
+        <section class="card panel" id="par-agence" hidden>
+            <div class="panel-head">
+                <h2>🏢 Par agence</h2>
+                <span class="muted">cliquez sur une agence pour voir son détail</span>
+            </div>
+            <div class="table-scroll">
+                <table class="table table-agences">
+                    <thead><tr><th>Agence</th><th>Validées</th><th>Par jour</th><th>Par semaine</th><th>Brouillons</th><th>Rejetées</th><th>Taux de validation</th><th>Temps gagné</th><th>Dernière activité</th></tr></thead>
+                    <tbody id="par-agence-lignes"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="stats-grille">
+            <section class="card panel">
+                <h2>Par type de publication</h2>
+                <div class="barres" id="par-type"></div>
+            </section>
+            <section class="card panel">
+                <h2>Par réseau</h2>
+                <div class="barres" id="par-reseau"></div>
+            </section>
+            <section class="card panel">
+                <h2>Jour de la semaine</h2>
+                <div class="barres" id="par-jour"></div>
+            </section>
+        </div>
+
+        <section class="card panel stats-note">
+            <p class="hint">📌 Les statistiques sont calculées à partir des publications créées avec l'agent réseaux sociaux. Les publications supprimées de l'historique (ou effacées par l'option « 7 derniers jours ») ne sont plus comptées. Le temps gagné est une estimation par publication validée (35 min pour une présentation, 1 h 20 pour un avant / après, 1 h pour une vidéo raccourcie…, plus 5 min pour la publication sur les deux réseaux, une programmation ou une modification). Les statistiques de l'agent e-mail arriveront avec l'agent.</p>
+        </section>
+    </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="demo-footer">
+    <div class="footer-legal">
+        <span>© 2026 EuphorIA — Tournai, Belgique.</span>
+        <span>BCE : 1038.779.532</span>
+    </div>
+</footer>
+<script type="module" src="js/statistiques.js"></script>
+</body>
+</html>
