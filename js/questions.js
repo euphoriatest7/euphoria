@@ -108,13 +108,16 @@ function question(etat, d) {
             return { messages: ['🖼️ Mode photo activé !', 'Voulez-vous un montage avant / après avec votre photo, ou seulement la photo retouchée telle quelle ?'], choix: FORMAT_PHOTO, saisie: LIBRE, etat };
         case 'photos_photo':
             return {
-                messages: [(d.avantApres ? '↔️ C\'est noté, je préparerai un avant / après.' : '🖼️ C\'est noté, la photo sera publiée telle quelle.') + '\n\n📸 Ajoutez maintenant votre photo (bouton 📎) avec une petite description de ce que vous voulez obtenir, puis envoyez.'],
-                fichier: 'image', saisie: 'Décrivez ce que vous voulez (facultatif)', etat,
-                choix: [
+                messages: [d.avantApres
+                    ? '↔️ C\'est noté, je préparerai un avant / après.\n\n📸 Ajoutez maintenant votre photo (bouton 📎) avec une petite description de ce que vous voulez obtenir, puis envoyez.'
+                    : '🖼️ C\'est noté, la photo sera publiée telle quelle.\n\n📸 Ajoutez maintenant votre photo (bouton 📎), avec si vous voulez quelques mots sur le bien pour le texte de la publication, puis envoyez.'],
+                fichier: 'image', saisie: d.avantApres ? 'Décrivez ce que vous voulez (facultatif)' : 'Quelques mots sur le bien (facultatif)', etat,
+                // Photo « telle quelle » : pas de propositions de transformation, elles n'auraient pas de sens.
+                choix: d.avantApres ? [
                     { label: '🛋️ Rénover et meubler', remplir: 'Montre à quoi cette pièce pourrait ressembler après rénovation : modernise les murs, le plafond et le sol, puis ajoute quelques meubles pour la rendre chaleureuse et accueillante.' },
                     { label: '☀️ Plus lumineuse', remplir: 'Rends la photo plus lumineuse, avec un ciel bien bleu.' },
                     { label: '🌅 Coucher de soleil', remplir: 'Ajoute une lumière chaude de coucher de soleil.' }
-                ]
+                ] : []
             };
         case 'evenement_photo':
             return {
