@@ -361,9 +361,12 @@ function traiterReponse(rep, texte) {
    tout de suite « reçu » (attente: true) et continue seul : le résultat arrive dans l'historique
    (Firestore, écrit par n8n avec le jeton de l'utilisateur). Le site n'interroge plus n8n en boucle. */
 const DECISIONS = { Valider: 'publication', Programmer: 'programmation', Modifier: 'modification', Annuler: 'rejet' };
+/** Demandes envoyées depuis cette discussion : leur résultat y sera réaffiché dès qu'il arrive (si l'agence n'a pas commencé autre chose). */
+const attenduesDansChat = new Set();
 function demandeRecue(rep, texte) {
     const decision = DECISIONS[texte] && conv.etat === 'validation' ? DECISIONS[texte] : null;
     const h = historique.find(x => x.cle === conv.session);
+    if (decision !== 'rejet') attenduesDansChat.add(conv.session);
     if (decision) {
         if (decision === 'rejet') {
             statutApercu('Rejeté', 'err');
@@ -385,7 +388,7 @@ function demandeRecue(rep, texte) {
             cree: new Date().toISOString(), maj: new Date().toISOString()
         });
         bulle('agent', '📥 C\'est envoyé ! Je prépare votre publication' + (delai ? ' (' + delai.charAt(0).toLowerCase() + delai.slice(1) + ')' : '') + '.'
-            + '\n\nVous pouvez fermer cette page : elle apparaîtra dans l\'historique, d\'abord dans « En attente », puis dans « Brouillons » dès qu\'elle sera prête. Vous la validerez de là.');
+            + '\n\nElle s\'affichera ici dès qu\'elle sera prête. Vous pouvez aussi fermer cette page : vous la retrouverez dans l\'historique (« En attente », puis « Brouillons »).');
         log('Demande envoyée à l\'agent : le résultat arrivera dans l\'historique.', 'ok');
         basculerHistorique(true);
     }
@@ -1488,6 +1491,15 @@ function recevoirHistorique(liste) {
         const a = avant.get(h.cle);
         if (!a || a.statut === h.statut || a.statut !== 'attente') continue;
         const titre = h.titre || 'Votre publication';
+        if (attenduesDansChat.delete(h.cle) && discussionLibre()) {
+            log('Historique : « ' + titre + ' » → ' + etiquette(h) + ' (affiché dans la discussion).', h.statut === 'erreur' ? 'err' : 'ok');
+            if (h.statut === 'brouillon') { chargerBrouillon(h, '✨ Votre publication est prête ! Vérifiez l\'aperçu, puis choisissez quoi en faire.'); continue; }
+            bulle('agent', h.statut === 'erreur' ? '⚠️ ' + titre + ' : ' + (h.message || 'la création a échoué.').split('\n')[0]
+                : h.statut === 'publie' ? '✅ ' + titre + ' est publiée.'
+                : h.statut === 'programme' ? '🗓 ' + titre + ' est programmée' + (h.programme ? ' pour le ' + dateLisible(h.programme) : '') + '.'
+                : etiquette(h) + ' : ' + titre + '.', h.statut === 'erreur' ? 'err' : '');
+            continue;
+        }
         if (h.statut === 'brouillon') toast('📝 ' + titre + ' est prête : retrouvez-la dans « Brouillons ».', 'ok');
         else if (h.statut === 'erreur') toast('⚠️ ' + titre + ' : ' + (h.message || 'la création a échoué.').split('\n')[0], 'err');
         else toast(etiquette(h) + ' : ' + titre + '.', 'ok');
@@ -1572,11 +1584,17 @@ function ouvrirPublication(h) {
     $('pub-reprendre').title = recent ? '' : 'Plus de 2 jours : l\'agent n\'attend plus ce brouillon.';
     $('dlg-publication').showModal();
 }
+/** La discussion attend-elle quelque chose ? (sinon on peut y afficher un résultat arrivé entre-temps) */
+const discussionLibre = () => !conv.occupe && !conv.etat && !(session && session.vue);
 function reprendreBrouillon() {
     const h = publicationOuverte;
     if (!h || conv.occupe || bloque()) return;
-    if (assistant) assistant.oublier();
     $('dlg-publication').close();
+    chargerBrouillon(h, '↩️ Brouillon repris. Vérifiez l\'aperçu, puis choisissez quoi en faire.');
+}
+/** Met un brouillon dans la discussion, prêt à être publié, programmé, modifié ou rejeté. */
+function chargerBrouillon(h, message) {
+    if (assistant) assistant.oublier();
     conv.session = h.session || h.cle;
     conv.etat = 'validation';
     conv.donnees = { ...(h.donnees || {}) };
@@ -1591,7 +1609,7 @@ function reprendreBrouillon() {
     $('btn-restart').hidden = false;
     $('chat-sub').textContent = h.titre;
     ouvrirChat();
-    bulle('agent', '↩️ Brouillon repris. Vérifiez l\'aperçu, puis choisissez quoi en faire.');
+    bulle('agent', message);
     const a = { ...(h.apercu || {}), version: (h.apercu && h.apercu.version) || 1 };
     afficherApercu(a);
     bulleApercu(a);
