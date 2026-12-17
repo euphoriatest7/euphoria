@@ -226,10 +226,12 @@ export async function sessionActuelle() {
 let raisonRefus = 'acces';
 
 /** Jeton Firebase de l'utilisateur, à transmettre à n8n pour vérifier son identité. */
-export async function jetonId() {
+/** Jeton Firebase de l'utilisateur. frais = true : jeton neuf (valable 1 h), pour que n8n puisse
+ *  écrire le résultat d'une création longue dans l'historique. */
+export async function jetonId(frais = false) {
     if (APERCU) return null;
     const { auth } = await firebase();
-    return auth.currentUser ? auth.currentUser.getIdToken() : null;
+    return auth.currentUser ? auth.currentUser.getIdToken(frais) : null;
 }
 
 /** Protège une page : renvoie vers la connexion si besoin. */
@@ -328,6 +330,13 @@ export async function listerHistorique() {
     const snap = await S.getDocs(S.query(col, S.orderBy('maj', 'desc'), S.limit(100)));
     return snap.docs.map(d => ({ cle: d.id, ...d.data() }));
 }
+/** Suit l'historique en direct (Firestore, sans passer par n8n). Renvoie une fonction pour arrêter. */
+export async function ecouterHistorique(surListe, surErreur) {
+    if (APERCU) return () => {};
+    const { col, S } = await refHistorique();
+    return S.onSnapshot(S.query(col, S.orderBy('maj', 'desc'), S.limit(100)),
+        snap => surListe(snap.docs.map(d => ({ cle: d.id, ...d.data() }))), e => surErreur && surErreur(e));
+}
 /** Crée ou met à jour un élément (clé = identifiant de session). */
 export async function enregistrerHistorique(p) {
     if (emailCible) throw LECTURE_SEULE();
@@ -337,15 +346,46 @@ export async function enregistrerHistorique(p) {
     const { col, S } = await refHistorique();
     await S.setDoc(S.doc(col, String(propre.cle)), propre);
 }
-/** Supprime une liste d'éléments (par lots de 400). */
+/* ---------- Statistiques anonymes ----------
+   L'historique n'est gardé que 7 jours (contrat). Avant de supprimer un élément, on ajoute 1 à un compteur anonyme :
+   comptes/{email}/historique/stats-AAAA-MM = { type: 'stats', mois, compteurs: { 'JJ|parcours|statut|reseaux|versions|vidéo depuis photo': nombre } }.
+   Aucun texte, titre, image, lien, nom de bien ni identifiant : seulement de quoi refaire les statistiques.
+   Ce document n'a pas de champ « maj » : il n'apparaît donc jamais dans la liste de l'historique. */
+export const PREFIXE_STATS = 'stats-';
+const motStat = v => String(v || '').toLowerCase().replace(/[|+.]/g, '').slice(0, 20);
+const deux = n => String(n).padStart(2, '0');
+/** Clé du compteur d'un élément de l'historique (null si sans date). */
+export function cleStat(h) {
+    const d = new Date(h.cree || h.maj);
+    if (isNaN(d)) return null;
+    const reseaux = (Array.isArray(h.reseaux) ? h.reseaux : []).map(motStat).filter(Boolean).sort().join('+');
+    const versions = Math.max(1, Math.min(20, Math.round(Number((h.apercu || {}).version)) || 1));
+    const depuisPhoto = (h.donnees || {}).source === 'photo' ? 1 : 0;
+    return { mois: d.getFullYear() + '-' + deux(d.getMonth() + 1),
+        cle: [deux(d.getDate()), motStat(h.parcours) || motStat(h.type), motStat(h.statut), reseaux, versions, depuisPhoto].join('|') };
+}
+/** Supprime une liste d'éléments, après les avoir comptés dans les statistiques anonymes (par lots de 100). */
 export async function supprimerHistorique(cles) {
     if (emailCible) throw LECTURE_SEULE();
+    cles = cles.map(String).filter(c => !c.startsWith(PREFIXE_STATS));
     if (APERCU) { histApercuEcrire(histApercu().filter(x => !cles.includes(x.cle))); return; }
     const { col, db, S } = await refHistorique();
-    for (let i = 0; i < cles.length; i += 400) {
-        const lot = S.writeBatch(db);
-        cles.slice(i, i + 400).forEach(c => lot.delete(S.doc(col, String(c))));
-        await lot.commit();
+    for (let i = 0; i < cles.length; i += 100) {
+        const refs = cles.slice(i, i + 100).map(c => S.doc(col, c));
+        // Transaction : un élément déjà supprimé (autre onglet) n'est pas compté deux fois
+        await S.runTransaction(db, async tx => {
+            const docs = await Promise.all(refs.map(r => tx.get(r)));
+            const parMois = {};
+            docs.forEach(d => {
+                const k = d.exists() && cleStat(d.data());
+                if (!k) return;
+                const m = parMois[k.mois] || (parMois[k.mois] = {});
+                m[k.cle] = (m[k.cle] || 0) + 1;
+            });
+            Object.entries(parMois).forEach(([mois, c]) => tx.set(S.doc(col, PREFIXE_STATS + mois),
+                { type: 'stats', mois, compteurs: Object.fromEntries(Object.entries(c).map(([k, n]) => [k, S.increment(n)])) }, { merge: true }));
+            refs.forEach(r => tx.delete(r));
+        });
     }
 }
 

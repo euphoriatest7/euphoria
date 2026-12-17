@@ -211,10 +211,10 @@ function afficherParAgence(act) {
     });
 }
 async function lireDonnees() {
-    if (!modeAdmin) return historiquePeriode(jours * 2);
+    if (!modeAdmin) return historiquePeriode(jours * 2, undefined, true);
     const cible = cibleAdmin();
     const liste = cible === TOUTES ? agences : agences.filter(c => c.email === cible);
-    const parts = await Promise.all(liste.map(c => historiquePeriode(jours * 2, c.email)
+    const parts = await Promise.all(liste.map(c => historiquePeriode(jours * 2, c.email, true)
         .then(l => l.map(h => ({ ...h, _agence: c.email })))
         .catch(e => { console.warn('Statistiques de ' + c.email + ' indisponibles :', e.message); return []; })));
     return parts.flat();

@@ -4,7 +4,7 @@ import { exigerCompte, deconnecter, listerComptes, enregistrerCompte, supprimerC
 import { CATALOGUE, AGENTS } from './agents-config.js';
 import { initDisposition } from './disposition.js';
 import { creerDiscussion } from './discussion.js';
-import { lireCoordonnees, listerErreurs, luParAgence, marquerErreursVues, supprimerErreurs, assignerDemande, prevenirAssigne, toutesNotesDemandes, enregistrerNotesDemande, listerReponsesTypes, enregistrerReponseType, supprimerReponseType, REPONSES_DE_BASE, prevenirAgence, listerPaiements, enregistrerPaiement, supprimerPaiement, communicationStructuree, etatRappels, lancerRappels, inviterCompte, listerFiches, lireFiche, enregistrerFiche, historiquePeriode, sauvegardeComplete, infosSauvegarde, noterSauvegarde, journaliser, lireJournal, ACTIONS_JOURNAL, donneesCompte, supprimerCompteComplet, ecouterNonLues, toutesDemandes, majDemande, supprimerDemande, lireConfig, enregistrerConfig, listerDocuments, enregistrerDocument, supprimerDocument,
+import { lireCoordonnees, listerErreurs, luParAgence, marquerErreursVues, supprimerErreurs, assignerDemande, prevenirAssigne, toutesNotesDemandes, enregistrerNotesDemande, listerReponsesTypes, enregistrerReponseType, supprimerReponseType, REPONSES_DE_BASE, prevenirAgence, listerPaiements, enregistrerPaiement, supprimerPaiement, communicationStructuree, etatRappels, lancerRappels, inviterCompte, listerFiches, lireFiche, enregistrerFiche, historiquePeriode, sauvegardeComplete, infosSauvegarde, analyserNettoyage, executerNettoyage, NETTOYAGE_MAX, noterSauvegarde, journaliser, lireJournal, ACTIONS_JOURNAL, donneesCompte, supprimerCompteComplet, ecouterNonLues, toutesDemandes, majDemande, supprimerDemande, lireConfig, enregistrerConfig, listerDocuments, enregistrerDocument, supprimerDocument,
     TYPES_DEMANDE, STATUTS_DEMANDE, TYPES_DOCUMENT } from './services.js';
 
 const $ = id => document.getElementById(id);
@@ -1320,7 +1320,7 @@ async function ouvrirFiche(c) {
     const [fiche, coord, hist, docs] = await Promise.all([
         lireFiche(c.email).catch(e => { console.warn(e); return null; }),
         c.role === 'admin' ? null : lireCoordonnees(c.email).catch(e => { console.warn(e); return undefined; }),
-        historiquePeriode(30, c.email).catch(() => null),
+        historiquePeriode(30, c.email, true).catch(() => null),
         c.role === 'admin' ? [] : listerDocuments(c.email).catch(() => null)]);
     if (compteFiche !== c) return;   // une autre fiche a été ouverte entre-temps
     if (fiche === null) toast('Fiche illisible : ajoutez la règle Firestore « fiches ».', 'err', 5000);
@@ -1510,8 +1510,45 @@ async function exporter(quoi) {
 }
 function initSauvegarde() {
     $('sauv-complete').addEventListener('click', lancerSauvegarde);
+    initNettoyage();
     document.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => exporter(b.dataset.export)));
     afficherEtatSauvegarde();
+}
+
+/* ---------- Nettoyage de la base (quota gratuit Firestore) ---------- */
+let planNettoyage = null;
+const NOMS_NETTOYAGE = { erreurs: 'erreur(s) d\'agent', historique: 'élément(s) d\'historique en échec, rejetés ou en attente', demandes: 'demande(s) résolue(s)', journal: 'ligne(s) de journal' };
+function initNettoyage() {
+    const etat = $('net-etat'), suppr = $('net-supprimer');
+    const oublier = () => { planNettoyage = null; suppr.disabled = true; suppr.textContent = '🗑 Supprimer'; };
+    ['net-erreurs', 'net-historique', 'net-demandes', 'net-journal', 'net-jours'].forEach(id => $(id).addEventListener('change', () => { oublier(); etat.textContent = ''; }));
+    $('net-analyser').addEventListener('click', async () => {
+        oublier();
+        const quoi = { erreurs: $('net-erreurs').checked, historique: $('net-historique').checked, demandes: $('net-demandes').checked, journal: $('net-journal').checked };
+        if (!Object.values(quoi).some(Boolean)) { etat.textContent = 'Cochez au moins une catégorie.'; return; }
+        $('net-analyser').disabled = true;
+        etat.textContent = 'Recherche…';
+        try {
+            const plan = await analyserNettoyage(Number($('net-jours').value), quoi);
+            const total = Object.values(plan).reduce((s, l) => s + l.length, 0);
+            const detail = Object.entries(plan).filter(([, l]) => l.length).map(([k, l]) => l.length + ' ' + NOMS_NETTOYAGE[k]).join(', ');
+            etat.textContent = total ? 'À supprimer : ' + detail + '.' + (total > NETTOYAGE_MAX ? ' (' + NETTOYAGE_MAX + ' au plus par passage : relancez ensuite.)' : '') : '✅ Rien à supprimer.';
+            if (total) { planNettoyage = plan; suppr.disabled = false; suppr.textContent = '🗑 Supprimer (' + Math.min(total, NETTOYAGE_MAX) + ')'; }
+        } catch (e) { console.error(e); etat.textContent = '❌ Recherche impossible : ' + e.message; }
+        $('net-analyser').disabled = false;
+    });
+    suppr.addEventListener('click', async () => {
+        if (!planNettoyage || !confirm('Supprimer définitivement ces données ?\n\n' + etat.textContent + '\n\nAvez-vous fait une sauvegarde ?')) return;
+        suppr.disabled = true;
+        try {
+            const n = await executerNettoyage(planNettoyage, t => { etat.textContent = t; });
+            etat.textContent = '✅ ' + n + ' document(s) supprimé(s).';
+            toast(n + ' document(s) supprimé(s).');
+            journaliserEtRecharger('nettoyage', 'Plus vieux que ' + $('net-jours').selectedOptions[0].textContent, n + ' document(s)');
+            if (planNettoyage.erreurs.length) chargerErreurs();
+        } catch (e) { console.error(e); etat.textContent = '❌ Suppression interrompue : ' + e.message + (/permission/i.test(e.message) ? ' (règles Firestore à publier)' : ''); }
+        oublier();
+    });
 }
 
 /* ---------- Journal des actions admin ---------- */

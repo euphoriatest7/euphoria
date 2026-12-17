@@ -29,11 +29,6 @@ const MOTS = {
 const sansAccents = t => ' ' + String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, '\'') + ' ';
 /** Valeur reconnue pour l'étape, ou null. */
 function reponseDite(etape, texte) {
-    if (etape === 'presentation_id') {
-        const s = simplifier(texte).replace(/(\d)[\s.-]+(?=\d)/g, '$1');   // « 0 0 2 » → « 002 »
-        const m = bienCite(s) || (s.match(/(?:^|\s)(0\d{1,4}|\d{3,5})(?=\s|[.,!?]|$)/) || [])[1];
-        return m ? (m.startsWith('P') ? m : 'P' + m) : null;
-    }
     const t = sansAccents(texte);
     const trouve = (MOTS[etape] || []).find(([, re]) => re.test(t));
     return trouve ? trouve[0] : null;
@@ -44,12 +39,12 @@ const ETAPES = {
     video_source: { info: 'sourceVideo', reponses: [['raccourcir', 'Raccourcir'], ['photo', 'Photo']], question: 'Voulez-vous raccourcir une vidéo, ou en créer une à partir d\'une photo ?' },
     video_duree: { info: 'duree', reponses: [[15, '15'], [30, '30'], [60, '60']], question: 'Quelle durée : 15, 30 ou 60 secondes ?' },
     video_effet: { info: 'avantApres', reponses: [[true, 'Avant / Après'], [false, 'Sans']], question: 'Voulez-vous un effet avant après ?' },
-    presentation_id: { info: 'bienId', question: 'Quel est l\'identifiant du bien ?' },
     presentation_banniere: { info: 'banniere', reponses: BANNIERES.map(b => [b, b]), question: 'Quelle bannière : nouveau, nouveau sans prix, vendu, ou sans bannière ?' },
     presentation_meubles: { info: 'meubles', reponses: [[true, 'Ajouter des meubles'], [false, 'Laisser tel quel']], question: 'Faut-il ajouter des meubles sur les photos, ou les laisser telles quelles ?' }
 };
 /** Étapes où il faut un fichier : ce qu'on demande avec. */
 const DESCRIPTIONS = {
+    presentation_photos: 'Décrivez le bien : le type, la commune, la surface, les chambres, le PEB, le prix… Je n\'utilise que ce que vous dites.',
     sondage_photo: 'Quel est le prix du bien ? Vous pouvez ajouter la commune et la surface.',
     avis_photo: 'Donnez-moi le nom des clients et leur commune.',
     video_lien: 'Avez-vous des instructions pour le montage ? Sinon, dites « envoie ».',
@@ -59,14 +54,13 @@ const DESCRIPTIONS = {
 const un = (liste, v) => liste.includes(v) ? v : null;
 const vraiFaux = v => v === true || v === false ? v : null;
 const phrase = (v, max) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
-const normerBien = v => { const t = (phrase(v, 40) || '').toUpperCase().replace(/[\s.-]+/g, ''); return /^\d+$/.test(t) ? 'P' + t : t || null; };
 
 /** Ne garde de la réponse de l'IA que des valeurs connues. */
 function assainir(d, clesEvenements) {
     d = d && typeof d === 'object' ? d : {};
     return {
         type: un(TYPES, d.type), avantApres: vraiFaux(d.avantApres), sourceVideo: un(['raccourcir', 'photo'], d.sourceVideo),
-        duree: un([15, 30, 60], Number(d.duree)), bienId: normerBien(d.bienId), banniere: un(BANNIERES, d.banniere), meubles: vraiFaux(d.meubles),
+        duree: un([15, 30, 60], Number(d.duree)), banniere: un(BANNIERES, d.banniere), meubles: vraiFaux(d.meubles),
         evenement: un(clesEvenements, d.evenement), format: un(['photo', 'video'], d.format), description: phrase(d.description, 600)
     };
 }
@@ -79,18 +73,13 @@ function simplifier(texte) {
         .replace(new RegExp('\\b(p|pe|bien|numero|' + CHIFFRES.join('|') + ')((?:[\\s.-]+(?:' + CHIFFRES.join('|') + '|\\d)\\b)+)', 'g'),
             (_, debut, suite) => (CHIFFRES.includes(debut) ? CHIFFRES.indexOf(debut) : debut) + suite.replace(/[a-z]+/g, m => CHIFFRES.indexOf(m)));
 }
-/** Identifiant de bien cité : « P002 », « p 0 0 2 », « p zéro zéro deux », « la villa 002 »… */
-function bienCite(s) {
-    const m = s.match(/(?:^|[^a-z0-9])p[eé]?[\s.-]*(\d(?:[\s.-]*\d){1,5})(?!\d)/) || s.match(/\b(?:bien|villa|maison|appartement|presentation|numero)\s+(?:numero\s+)?[a-z]{0,4}[\s.-]*(0(?:[\s.-]*\d){1,4})(?!\d)/);
-    return m ? 'P' + m[1].replace(/\D/g, '') : null;
-}
 /** Corrige le type renvoyé par l'IA d'après la phrase. enCours = parcours déjà lancé (ou null). Renvoie null s'il n'y a rien à corriger. */
 function typeDit(s, enCours) {
     if (/\b(sondage|quiz)\b|devine\w* le prix/.test(s)) return 'sondage';
     if (/felicitation|temoignage|\bavis\b/.test(s) && !/\b(mon|votre|ton|d') ?avis\b|changer? d'avis/.test(s)) return 'avis';
-    if (/\b(videos?|reels?|clip)\b/.test(s)) return 'video';
-    if (/\bpresentations?\b/.test(s)) return 'presentation';
-    if (bienCite(s) && !/avant\W{0,4}apres/.test(s) && (!enCours || enCours === 'photos')) return 'presentation';
+    const video = s.search(/\b(videos?|reels?|clip)\b/), pres = s.search(/\bpresentations?\b/);
+    if (pres >= 0 && (video < 0 || pres < video)) return 'presentation';
+    if (video >= 0) return 'video';
     // « photo » revient souvent dans les descriptions : le mot ne compte que pour commencer.
     if (!enCours && /\b(photos?|images?)\b|avant\W{0,4}apres/.test(s)) return 'photos';
     return null;
@@ -248,8 +237,7 @@ export function initAssistant(p) {
 
         // Les mots prononcés passent avant le type renvoyé par l'IA (un événement reste un événement : « une vidéo pour Noël »).
         const s = simplifier(entendu), enCours = conv.etat ? conv.parcours : null;
-        const dit = typeDit(s, enCours), cite = bienCite(s), typeIA = nouvelle.type;
-        if (cite) nouvelle.bienId = cite;
+        const dit = typeDit(s, enCours), typeIA = nouvelle.type;
         const evenement = dit !== 'presentation' && dit !== 'sondage' && dit !== 'avis'
             && (enCours === 'evenement' || (typeIA === 'evenement' && a.demande.type !== 'evenement' && !!nouvelle.evenement));
         if (evenement) {
@@ -265,11 +253,11 @@ export function initAssistant(p) {
                 ['avantApres', 'description'].forEach(k => { delete a.demande[k]; });
             }
             if (nouvelle.type === 'video' && !nouvelle.sourceVideo && /\b(photos?|images?)\b/.test(s)) nouvelle.sourceVideo = 'photo';
-            if (nouvelle.type !== typeIA && NOMS[nouvelle.type]) reponse = 'D\'accord, je prépare ' + NOMS[nouvelle.type] + (nouvelle.type === 'presentation' && cite ? ' du bien ' + cite : '') + '.';
+            if (nouvelle.type !== typeIA && NOMS[nouvelle.type]) reponse = 'D\'accord, je prépare ' + NOMS[nouvelle.type] + '.';
         }
-        p.log('Compris : ' + (nouvelle.type || 'type inconnu') + (typeIA !== nouvelle.type ? ' (l\'IA proposait : ' + (typeIA || 'rien') + ')' : '') + (nouvelle.bienId ? ', bien ' + nouvelle.bienId : '') + '.');
+        p.log('Compris : ' + (nouvelle.type || 'type inconnu') + (typeIA !== nouvelle.type ? ' (l\'IA proposait : ' + (typeIA || 'rien') + ')' : '') + '.');
         // Devant un aperçu, demander clairement autre chose revient à recommencer.
-        if (conv.etat === 'validation' && commande !== 'modifier' && dit && (dit !== enCours && !evenement || (dit === 'presentation' && cite && cite !== conv.donnees.bienId))) commande = 'recommencer';
+        if (conv.etat === 'validation' && commande !== 'modifier' && dit && dit !== enCours && !evenement) commande = 'recommencer';
 
         if (commande === 'arreter') { quitterVoix(); p.bulle('agent', reponse); return; }
         if (commande === 'recommencer') {
@@ -295,10 +283,12 @@ export function initAssistant(p) {
             if (commande === 'envoyer' && conv.piece) return envoyerFichier();
             return demanderFichier();
         }
+        // Dernière question d'une présentation : la phrase dite est la précision (ou « non merci »).
+        if (conv.etat === 'presentation_precisions') return p.envoyer(NON.test(sansAccents(entendu)) && String(entendu).trim().split(/\s+/).length <= 4 ? 'Non merci' : String(entendu).trim().slice(0, 600));
         const e = ETAPES[conv.etat];
         if (e) {
             // La réponse à la question posée vient des mots prononcés, pas d'une supposition de l'IA.
-            const v = reponseDite(conv.etat, entendu) ?? (conv.etat === 'presentation_id' ? normerBien(nouvelle.bienId) : null);
+            const v = reponseDite(conv.etat, entendu);
             a.demande[e.info] = v;
             if (connue(v)) return apresEtape();
             p.log('Réponse non reconnue à l\'étape « ' + conv.etat + ' » : « ' + String(entendu).slice(0, 120) + ' » (l\'IA proposait : ' + JSON.stringify(nouvelle[e.info]) + ').');
@@ -370,7 +360,7 @@ export function initAssistant(p) {
     function noter(etape, texte) {
         const e = ETAPES[etape];
         if (!a.actif || !e) return;
-        const trouve = e.reponses ? e.reponses.find(r => r[1] === texte) : [normerBien(texte)];
+        const trouve = e.reponses.find(r => r[1] === texte);
         if (trouve) a.demande[e.info] = a.passes[etape] = trouve[0];
     }
 
@@ -382,14 +372,16 @@ export function initAssistant(p) {
             a.demande = {}; a.passes = {}; a.piece = null;
             return parler((messages || []).at(-1) || 'C\'est fait.', { ecoute: false });
         }
+        if (conv.etat === 'presentation_precisions')
+            return parler('Une précision pour l\'intelligence artificielle ? Le ton du texte, ce qu\'il faut mettre en avant… Sinon, dites « non merci ».');
         const e = ETAPES[conv.etat];
         if (e) {
             const v = a.demande[e.info];
             if (connue(v) && !(conv.etat in a.passes)) {
-                const r = e.reponses ? e.reponses.find(x => x[0] === v) : [v, v];
+                const r = e.reponses.find(x => x[0] === v);
                 if (r) return p.envoyer(r[1], e.info === 'duree' ? v + ' secondes' : undefined);
             }
-            // Réponse refusée par l'agent (ex. bien introuvable) : on l'oublie et on redemande.
+            // Réponse refusée : on l'oublie et on redemande.
             const refusee = conv.etat in a.passes;
             if (refusee) { delete a.passes[conv.etat]; a.demande[e.info] = null; }
             return parler(refusee && (messages || []).length ? messages.at(-1) : e.question);
@@ -409,11 +401,13 @@ export function initAssistant(p) {
     }
 
     function demanderFichier() {
-        const video = conv.fichierAttendu === 'video';
+        const video = conv.fichierAttendu === 'video', bien = conv.fichierAttendu === 'images';
         const d = a.demande.description;
-        if (!conv.piece) {
-            p.ajouterChoix({ label: video ? '📎 Choisir la vidéo' : '📎 Choisir la photo', action: p.choisirFichier });
-            return repondre((d ? 'C\'est noté : « ' + d + ' ». ' : '') + 'Ajoutez ' + (video ? 'votre vidéo' : 'votre photo') + ' avec le bouton 📎.', { ecoute: false });
+        const n = conv.piece && conv.piece.photos ? conv.piece.photos.length : 0;
+        if (!conv.piece || (bien && n < 4)) {
+            p.ajouterChoix({ label: video ? '📎 Choisir la vidéo' : bien ? '📎 Choisir les photos' : '📎 Choisir la photo', action: p.choisirFichier });
+            return repondre((d ? 'C\'est noté : « ' + d + ' ». ' : '')
+                + (bien ? (n ? 'Il me faut au moins 4 photos, vous en avez ' + n + '. Ajoutez-en' : 'Ajoutez de 4 à 10 photos du bien') : 'Ajoutez ' + (video ? 'votre vidéo' : 'votre photo')) + ' avec le bouton 📎.', { ecoute: false });
         }
         if (!d) return repondre(DESCRIPTIONS[conv.etat] || DESCRIPTIONS.defaut);
         p.ajouterChoix({ label: '✓ Envoyer', action: envoyerFichier });

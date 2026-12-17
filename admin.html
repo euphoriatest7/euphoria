@@ -256,6 +256,29 @@
                                 <button class="btn-small" type="button" data-export="paiements">💶 Paiements</button>
                             </div>
                         </div>
+                        <div class="sauv-carte">
+                            <h3>🧹 Libérer de la place</h3>
+                            <p class="hint">Supprime les données qui ne servent plus, pour rester dans le quota gratuit de Firestore. Les publications, brouillons, comptes, documents et paiements ne sont jamais touchés. Faites une sauvegarde avant.</p>
+                            <div class="net-choix">
+                                <label><input type="checkbox" id="net-erreurs" checked> Erreurs des agents</label>
+                                <label><input type="checkbox" id="net-historique" checked> Historique des agences : échecs, rejets et demandes restées « en attente »</label>
+                                <label><input type="checkbox" id="net-demandes"> Demandes résolues (avec leurs messages)</label>
+                                <label><input type="checkbox" id="net-journal"> Journal des actions admin</label>
+                            </div>
+                            <label>Plus vieux que
+                                <select id="net-jours">
+                                    <option value="30">30 jours</option>
+                                    <option value="90" selected>3 mois</option>
+                                    <option value="180">6 mois</option>
+                                    <option value="365">1 an</option>
+                                </select>
+                            </label>
+                            <div class="sauv-boutons">
+                                <button class="btn-small" type="button" id="net-analyser">🔍 Compter</button>
+                                <button class="btn-small link-danger" type="button" id="net-supprimer" disabled>🗑 Supprimer</button>
+                            </div>
+                            <small class="sauv-progression" id="net-etat" aria-live="polite"></small>
+                        </div>
                     </div>
                     <p class="hint">⚠️ Ces fichiers contiennent des données personnelles des agences : ne les envoyez pas par e-mail et ne les mettez pas sur le dépôt GitHub.</p>
                 </div>
@@ -608,12 +631,6 @@
     <div class="footer-legal">
         <span>© 2026 EuphorIA — Tournai, Belgique.</span>
         <span>BCE : 1038.779.532</span>
-        <nav class="footer-legal-links" aria-label="Informations légales">
-            <a href="mentions-legales.html">Mentions légales</a>
-            <a href="confidentialite.html">Confidentialité (RGPD)</a>
-            <a href="cookies.html">Cookies</a>
-            <a href="conditions-generales.html">Conditions générales</a>
-        </nav>
     </div>
 </footer>
 <script type="module" src="js/admin.js"></script>

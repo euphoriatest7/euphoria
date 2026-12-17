@@ -1,11 +1,12 @@
 /* EuphorIA — page d'un agent : étapes animées, journal et bouton « Test » (V3) */
-import { exigerCompte, deconnecter, jetonId, accesAgent, APERCU, bandeauVue, listerComptes, listerHistorique, enregistrerHistorique, supprimerHistorique as effacerHistorique, lireReglagesHistorique, enregistrerReglagesHistorique } from './auth.js';
+import { exigerCompte, deconnecter, jetonId, accesAgent, APERCU, bandeauVue, listerComptes, listerHistorique, ecouterHistorique, enregistrerHistorique, supprimerHistorique as effacerHistorique } from './auth.js';
 import { AGENTS } from './agents-config.js';
 import { initReseaux, nomReseau } from './reseaux.js';
 import { initTraces, tracer } from './traces.js';
 import { installerCloche } from './cloche.js';
 import { signalerErreur } from './services.js';
 import { initAssistant } from './assistant.js';
+import { questionLocale, PHOTOS_MIN, PHOTOS_MAX } from './questions.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -226,6 +227,7 @@ function bulle(qui, texte, extra) {
     const li = document.createElement('li');
     li.className = 'bulle ' + qui + (extra ? ' ' + extra : '');
     li.textContent = texte;
+    if (qui === 'agent') bulle.dernier = texte;
     $('conv').appendChild(li);
     $('conv').scrollTop = $('conv').scrollHeight;
     return li;
@@ -294,9 +296,11 @@ async function interrogerN8n(texte, fichier) {
             body: JSON.stringify({
                 action: 'message', agent: cle, parcours: conv.parcours, texte, etat: conv.etat, donnees: conv.donnees, sessionId: conv.session,
                 agence: session.compte.agence || '', email: session.user.email,
-                idToken: await jetonId(), source: 'espace-euphoria', date: new Date().toISOString(),
+                idToken: await jetonId(true), source: 'espace-euphoria', date: new Date().toISOString(),
+                // Présentation : photos du bien (compressées en JPEG) dans « fichiers ».
+                ...(fichier && fichier.photos ? { fichiers: fichier.photos.map(p => ({ nom: p.nom, type: p.type, base64: p.base64, largeur: p.largeur, hauteur: p.hauteur })) }
                 // Photo jointe (une seule, compressée en JPEG) : { nom, type, base64 } — absente sinon.
-                ...(fichier ? { fichier: { nom: fichier.nom, type: fichier.type, base64: fichier.base64, ...(fichier.duree ? { duree: Math.round(fichier.duree) } : {}), ...(fichier.largeur ? { largeur: fichier.largeur, hauteur: fichier.hauteur } : {}) } } : {})
+                : fichier ? { fichier: { nom: fichier.nom, type: fichier.type, base64: fichier.base64, ...(fichier.duree ? { duree: Math.round(fichier.duree) } : {}), ...(fichier.largeur ? { largeur: fichier.largeur, hauteur: fichier.hauteur } : {}) } } : {})
             }),
             signal: ctrl.signal
         });
@@ -352,71 +356,63 @@ function traiterReponse(rep, texte) {
     }
 }
 
-/* ---------- Suivi des créations longues ----------
-   n8n répond tout de suite « attente: true » (image IA, vidéo, présentation…), puis enregistre ses messages
-   au fur et à mesure. Le site vient les chercher toutes les 4 s (action « suivi », avec « depuis » = dernier
-   message déjà reçu) jusqu'à recevoir un message qui n'est plus « en attente ». */
-const SUIVI_PAUSE = 4000;
-const SUIVI_MAX = 25 * 60000;
-async function demanderSuivi() {
-    const r = await fetch(agent.webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            action: 'suivi', agent: cle, sessionId: conv.session, depuis: conv.depuis || 0,
-            email: session.user.email, idToken: await jetonId(), source: 'espace-euphoria', date: new Date().toISOString()
-        })
-    });
-    if (!r.ok) throw await erreurN8n(r);
-    return r.json();
-}
-async function suivre(texte) {
-    if (APERCU || !agent.webhookUrl) return;
-    const suivie = conv.session;
-    const debut = Date.now();
-    let erreurs = 0;
-    const points = () => { const b = bulle('agent', '', 'typing'); b.innerHTML = '<i></i><i></i><i></i>'; return b; };
-    let attente = points();
-    log('Création en cours : le site vérifie le résultat toutes les ' + SUIVI_PAUSE / 1000 + ' s.');
-    try {
-        while (Date.now() - debut < SUIVI_MAX) {
-            await wait(SUIVI_PAUSE);
-            if (conv.session !== suivie) return;           // conversation relancée entre-temps
-            let rep;
-            try { rep = await demanderSuivi(); erreurs = 0; }
-            catch (e) { if (++erreurs >= 5) throw e; continue; }
-            if (conv.session !== suivie) return;
-            if (typeof rep.dernier === 'number') conv.depuis = rep.dernier;
-            for (const ev of rep.evenements || []) {
-                attente.remove();
-                traiterReponse(ev, texte);
-                if (!ev.attente) return;
-                attente = points();
-            }
+/* ---------- Une demande = un envoi + une réception ----------
+   Le site pose lui-même les questions (questions.js), puis envoie la demande complète à n8n. n8n répond
+   tout de suite « reçu » (attente: true) et continue seul : le résultat arrive dans l'historique
+   (Firestore, écrit par n8n avec le jeton de l'utilisateur). Le site n'interroge plus n8n en boucle. */
+const DECISIONS = { Valider: 'publication', Programmer: 'programmation', Modifier: 'modification', Annuler: 'rejet' };
+function demandeRecue(rep, texte) {
+    const decision = DECISIONS[texte] && conv.etat === 'validation' ? DECISIONS[texte] : null;
+    const h = historique.find(x => x.cle === conv.session);
+    if (decision) {
+        if (decision === 'rejet') {
+            statutApercu('Rejeté', 'err');
+            if (h) majStatutHistorique('rejete');
+            bulle('agent', '❌ D\'accord, cette publication ne sera pas publiée.');
+        } else {
+            statutApercu(decision === 'modification' ? 'Modification demandée' : decision === 'programmation' ? 'Programmation en cours' : 'Publication en cours', 'ok');
+            if (h) sauverHistorique({ ...h, statut: 'attente', enCours: decision, message: '', reseaux: [...(cibles || [])], programme: decision === 'programmation' ? conv.donnees.programmeLe : '', maj: new Date().toISOString() });
+            bulle('agent', (decision === 'modification' ? '🔄 C\'est noté, je retravaille la publication.' : (rep.messages || []).filter(Boolean)[0] || '🚀 C\'est parti !')
+                + '\n\n📥 Vous pouvez fermer cette page : le résultat s\'affichera dans l\'historique' + (decision === 'modification' ? ' (« Brouillons ») dès que la nouvelle version sera prête.' : '.'));
         }
-        bulle('agent', '⏳ C\'est plus long que prévu. Le résultat arrivera peut-être plus tard : recommencez si besoin.', 'err');
-        statut('Délai dépassé', 'err');
-        afficherChoix(['Recommencer']);
-    } catch (e) {
-        bulle('agent', 'Je n\'arrive plus à suivre la création. Réessayez dans un instant.', 'err');
-        log('Erreur de suivi : ' + e.message + '.', 'err');
-        statut('Échec', 'err');
-        afficherChoix(['Recommencer']);
-    } finally {
-        attente.remove();
+        log('Décision envoyée : ' + decision + '.', 'ok');
+    } else {
+        const delai = ((rep.messages || []).join(' ').match(/Comptez[^.]*/) || [''])[0];
+        const { consigne, apercuActuel, programmeLe, ...donnees } = conv.donnees || {};
+        sauverHistorique({
+            cle: conv.session, session: conv.session, parcours: conv.parcours || '', type: conv.type || '', titre: conv.titre || conv.type || 'Publication',
+            statut: 'attente', apercu: {}, donnees, demande: [donnees.bienId && 'Bien ' + donnees.bienId, donnees.banniere && 'bannière ' + donnees.banniere, texte, donnees.precisions].filter(Boolean).join(' · ').slice(0, 500), message: '',
+            cree: new Date().toISOString(), maj: new Date().toISOString()
+        });
+        bulle('agent', '📥 C\'est envoyé ! Je prépare votre publication' + (delai ? ' (' + delai.charAt(0).toLowerCase() + delai.slice(1) + ')' : '') + '.'
+            + '\n\nVous pouvez fermer cette page : elle apparaîtra dans l\'historique, d\'abord dans « En attente », puis dans « Brouillons » dès qu\'elle sera prête. Vous la validerez de là.');
+        log('Demande envoyée à l\'agent : le résultat arrivera dans l\'historique.', 'ok');
+        basculerHistorique(true);
     }
+    const message = bulle.dernier;
+    quitterParcours();
+    statut('Demande envoyée', 'ok');
+    afficherChoix([{ label: '➕ Nouvelle publication', valeur: 'Recommencer' }]);
+    return message;
 }
 
 async function envoyer(texte, affiche) {
     texte = String(texte || '').trim();
     if (conv.occupe || bloque()) return;
     // Montage vidéo : un lien Google Drive peut remplacer le fichier joint.
-    const lienVideo = conv.etat === 'video_lien' && /https?:\/\/drive\.google\.com\/\S+/i.test(texte);
+    const lienVideo = ['video_lien', 'avis_video'].includes(conv.etat) && /https?:\/\/drive\.google\.com\/\S+/i.test(texte);
     if (conv.fichierAttendu && !conv.piece && !lienVideo && !['Recommencer'].includes(texte)) {
-        bulle('agent', conv.etat === 'video_lien'
+        bulle('agent', ['video_lien', 'avis_video'].includes(conv.etat)
             ? 'Ajoutez votre vidéo avec le bouton 📎, ou collez son lien Google Drive.'
-            : conv.fichierAttendu === 'video' ? 'Ajoutez d\'abord votre vidéo avec le bouton 📎.' : 'Ajoutez d\'abord une photo du bien avec le bouton 📎.');
+            : conv.fichierAttendu === 'video' ? 'Ajoutez d\'abord votre vidéo avec le bouton 📎.'
+            : conv.fichierAttendu === 'images' ? 'Ajoutez d\'abord les photos du bien (' + PHOTOS_MIN + ' minimum) avec le bouton 📎.' : 'Ajoutez d\'abord une photo du bien avec le bouton 📎.');
         return;
+    }
+    // Présentation : assez de photos, et une description du bien (l'IA n'invente rien).
+    if (conv.fichierAttendu === 'images' && conv.piece && texte !== 'Recommencer') {
+        const n = (conv.piece.photos || []).length;
+        if (n < PHOTOS_MIN) { bulle('agent', 'Il faut au moins ' + PHOTOS_MIN + ' photos du bien (' + n + ' pour l\'instant) : ajoutez-en avec le bouton 📎.'); return; }
+        if (texte.length < 10) { bulle('agent', 'Décrivez le bien dans le message (type, commune, surface, chambres, PEB, prix…) : l\'IA n\'utilise que ce que vous écrivez.'); return; }
     }
     if (!texte && !conv.piece) return;
     if (texte === 'Recommencer') return reinitialiserConv();
@@ -448,7 +444,7 @@ async function envoyer(texte, affiche) {
     const fichier = conv.piece;
     if (texte === 'Programmer' && affiche === null) bulle('agent', '🕒 Programmation pour le ' + dateLisible(conv.donnees.programmeLe) + '…');
     if (affiche !== null) {
-        const li = bulle('moi', affiche || texte);
+        const li = bulle('moi', (fichier && fichier.photos ? '📸 ' + fichier.photos.length + ' photos · ' : '') + (affiche || texte));
         if (fichier) {
             const img = document.createElement(fichier.video ? 'video' : 'img');
             img.className = 'bulle-photo';
@@ -459,11 +455,27 @@ async function envoyer(texte, affiche) {
             if (!texte) li.classList.add('photo-seule');
         }
     }
-    if (fichier) { retirerPiece(); log((fichier.video ? 'Vidéo jointe : ' : 'Photo jointe : ') + fichier.nom + ' (' + Math.round((fichier.taille || fichier.base64.length * 0.75) / 1024) + ' Ko' + (fichier.duree ? ', ' + dureeLisible(fichier.duree) : '') + ').'); }
+    if (fichier) { retirerPiece(); log((fichier.video ? 'Vidéo jointe : ' : fichier.photos ? fichier.photos.length + ' photos jointes, dont ' : 'Photo jointe : ') + fichier.nom + ' (' + Math.round((fichier.taille || fichier.base64.length * 0.75) / 1024) + ' Ko' + (fichier.duree ? ', ' + dureeLisible(fichier.duree) : '') + ').'); }
+    // Questions du parcours : posées par le site, sans appeler n8n.
+    const locale = fichier ? null : questionLocale(conv, texte);
+    if (locale && locale.rep) {
+        if (APERCU || !agent.webhookUrl) await wait(250);
+        traiterReponse(locale.rep, texte);
+        suite = locale.rep;
+        conv.occupe = false;
+        if (assistant && conv.session === demandee) await assistant.apresEtape(false, suite.messages);
+        return;
+    }
+    if (locale && locale.envoi) {               // demande complète : n8n reçoit tout en une fois
+        conv.etat = locale.envoi.etat;
+        conv.donnees = { ...conv.donnees, ...locale.envoi.donnees };
+        texte = locale.envoi.texte;
+    }
     log('Envoyé à l\'agent : « ' + texte + ' »' + (conv.etat ? ' (étape : ' + conv.etat + ')' : '') + '.');
-    statut('L\'agent réfléchit…', 'run');
+    statut('Envoi à l\'agent…', 'run');
     const attente = bulle('agent', '', 'typing');
     attente.innerHTML = '<i></i><i></i><i></i>';
+    let recue = null;            // « reçu » de n8n : la conversation est terminée, le résultat ira dans l'historique
     try {
         let envoi = fichier;
         // Vidéo : déposée d'abord sur Google Drive, puis seul son identifiant part avec le message.
@@ -478,10 +490,9 @@ async function envoyer(texte, affiche) {
         const rep = await interrogerN8n(texte, envoi);
         attente.remove();
         if (texte === 'Modifier') { delete conv.donnees.consigne; delete conv.donnees.apercuActuel; }
-        traiterReponse(rep, texte);
-        // Création longue (image, vidéo…) : on vient chercher le résultat régulièrement.
         suite = rep;
-        if (rep.attente) await suivre(texte);
+        if (rep.attente && !APERCU && agent.webhookUrl) recue = demandeRecue(rep, texte);
+        else traiterReponse(rep, texte);
     } catch (e) {
         attente.remove();
         // Vidéo non déposée : on la remet en pièce jointe pour pouvoir renvoyer sans la rechoisir.
@@ -501,7 +512,11 @@ async function envoyer(texte, affiche) {
         afficherChoix(['Recommencer']);
     }
     conv.occupe = false;
-    if (assistant) { if (suite && conv.session === demandee) await assistant.apresEtape(!!suite.attente, suite.messages); else if (!suite) assistant.echec(); }
+    if (assistant) {
+        if (recue) await assistant.apresEtape(true, [recue]);
+        else if (suite && conv.session === demandee) await assistant.apresEtape(!!suite.attente, suite.messages);
+        else if (!suite) assistant.echec();
+    }
 }
 
 /* ---------- Prévisualisation (ex. présentation d'un bien) ----------
@@ -1399,7 +1414,9 @@ function prochaineDate(e) {
    puis passée en « publiée », « programmée » ou « rejetée ». Stockée par n8n (onglet HISTORIQUE),
    ou dans ce navigateur en simulation. Actions : historique_lister / _enregistrer / _supprimer. */
 let historique = [];
-const ETIQUETTES = { brouillon: '📝 Brouillon', publie: '✅ Publiée', programme: '🗓 Programmée', rejete: '✕ Rejetée' };
+const ETIQUETTES = { attente: '⏳ En attente', brouillon: '📝 Brouillon', publie: '✅ Publiée', programme: '🗓 Programmée', rejete: '✕ Rejetée', erreur: '⚠️ Échec' };
+const EN_COURS = { publication: '🚀 Publication en cours', programmation: '🗓 Programmation en cours', modification: '🔄 Modification en cours', rejet: '✕ Rejet en cours' };
+const etiquette = h => h.statut === 'attente' && EN_COURS[h.enCours] ? EN_COURS[h.enCours] : ETIQUETTES[h.statut] || h.statut;
 /** Aperçu allégé pour l'historique : seulement des liens https (pas les photos envoyées en base64). */
 function apercuLeger(a) {
     const ok = u => /^https:\/\//.test(u || '');
@@ -1431,9 +1448,8 @@ async function sauverHistorique(p) {
     try { await enregistrerHistorique(p); }
     catch (e) { log('Historique non enregistré : ' + e.message + '.', 'err'); }
 }
-/* Option « Garder seulement les 7 derniers jours » (réglage du compte, valable sur tous les PC) */
+/* Historique gardé 7 jours (contrat, annexe 2). Avant suppression, chaque élément est compté dans les statistiques anonymes (auth.js). */
 const SEPT_JOURS = 7 * 864e5;
-let reglagesHist = {};
 /** Éléments à supprimer : dernière modification il y a plus de 7 jours (sauf une publication programmée encore à venir). */
 function tropAnciens() {
     const limite = Date.now() - SEPT_JOURS;
@@ -1444,6 +1460,7 @@ function tropAnciens() {
     }).map(h => h.cle);
 }
 async function purgerHistorique() {
+    if (session && session.vue) return;     // vue admin : lecture seule
     const cles = tropAnciens();
     if (!cles.length) return;
     historique = historique.filter(h => !cles.includes(h.cle));
@@ -1453,21 +1470,34 @@ async function purgerHistorique() {
 }
 async function chargerHistorique() {
     try {
-        [historique, reglagesHist] = await Promise.all([listerHistorique(), lireReglagesHistorique().catch(() => ({}))]);
-        historique = historique.filter(p => p && p.cle);
-        $('hist-7jours').checked = !!reglagesHist.septJours;
-        if (reglagesHist.septJours) await purgerHistorique();
+        historique = (await listerHistorique()).filter(p => p && p.cle);
+        await purgerHistorique();
     } catch (e) {
         log('Historique indisponible : ' + e.message + '.', 'err');
     }
     afficherHistorique();
+    // En direct : n8n écrit le résultat d'une demande dans l'historique (En attente → Brouillons).
+    try { await ecouterHistorique(recevoirHistorique, e => log('Historique en direct indisponible : ' + e.message + '.', 'err')); }
+    catch (e) { log('Historique en direct indisponible : ' + e.message + '.', 'err'); }
 }
-async function changerSeptJours(actif) {
-    reglagesHist.septJours = actif;
-    try { await enregistrerReglagesHistorique({ septJours: actif }); }
-    catch (e) { toast('Réglage non enregistré : ' + e.message, 'err'); }
-    if (actif) { await purgerHistorique(); toast('Seuls les 7 derniers jours sont conservés.'); }
-    else toast('Tout l\'historique est conservé.');
+/** Nouvelle version de l'historique (Firestore) : on prévient quand une demande en attente est prête. */
+function recevoirHistorique(liste) {
+    const avant = new Map(historique.map(h => [h.cle, h]));
+    historique = liste.filter(p => p && p.cle);
+    for (const h of historique) {
+        const a = avant.get(h.cle);
+        if (!a || a.statut === h.statut || a.statut !== 'attente') continue;
+        const titre = h.titre || 'Votre publication';
+        if (h.statut === 'brouillon') toast('📝 ' + titre + ' est prête : retrouvez-la dans « Brouillons ».', 'ok');
+        else if (h.statut === 'erreur') toast('⚠️ ' + titre + ' : ' + (h.message || 'la création a échoué.').split('\n')[0], 'err');
+        else toast(etiquette(h) + ' : ' + titre + '.', 'ok');
+        log('Historique : « ' + titre + ' » → ' + etiquette(h) + '.', h.statut === 'erreur' ? 'err' : 'ok');
+    }
+    afficherHistorique();
+    if (publicationOuverte && $('dlg-publication').open) {
+        const h = historique.find(x => x.cle === publicationOuverte.cle);
+        if (h && (h.statut !== publicationOuverte.statut || h.maj !== publicationOuverte.maj)) ouvrirPublication(h);
+    }
 }
 function dateCourte(iso) {
     const d = new Date(iso);
@@ -1475,7 +1505,11 @@ function dateCourte(iso) {
 }
 function afficherHistorique() {
     const tri = (a, b) => String(b.maj || b.cree).localeCompare(String(a.maj || a.cree));
-    const groupes = { brouillons: historique.filter(h => h.statut === 'brouillon').sort(tri), publications: historique.filter(h => h.statut !== 'brouillon').sort(tri) };
+    const groupes = {
+        attente: historique.filter(h => h.statut === 'attente').sort(tri),
+        brouillons: historique.filter(h => h.statut === 'brouillon').sort(tri),
+        publications: historique.filter(h => !['attente', 'brouillon'].includes(h.statut)).sort(tri)
+    };
     for (const [nom, liste] of Object.entries(groupes)) {
         $('hist-nb-' + nom).textContent = liste.length;
         $('hist-suppr-' + nom).hidden = !liste.length;
@@ -1484,7 +1518,7 @@ function afficherHistorique() {
         if (!liste.length) {
             const li = document.createElement('li');
             li.className = 'hist-vide';
-            li.textContent = nom === 'brouillons' ? 'Aucun brouillon en cours.' : 'Aucune publication pour l\'instant.';
+            li.textContent = nom === 'attente' ? 'Aucune demande en cours.' : nom === 'brouillons' ? 'Aucun brouillon en cours.' : 'Aucune publication pour l\'instant.';
             ul.appendChild(li);
             continue;
         }
@@ -1498,11 +1532,11 @@ function afficherHistorique() {
             const v = b.querySelector('.hist-vignette');
             if (vignette) { const im = document.createElement('img'); im.src = vignette; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; v.appendChild(im); }
             else v.textContent = (h.apercu && h.apercu.video) ? '🎬' : ({ presentation: '🏠', photos: '📸', sondage: '📊', video: '🎬', evenement: '📅', avis: '⭐' })[h.parcours] || '📝';
-            b.querySelector('strong').textContent = h.titre;
-            b.querySelector('small').textContent = String((h.apercu && h.apercu.texte) || '').replace(/\s+/g, ' ').slice(0, 70);
+            b.querySelector('strong').textContent = h.titre || 'Publication';
+            b.querySelector('small').textContent = String((h.apercu && h.apercu.texte) || (h.statut === 'erreur' && h.message) || h.demande || '').replace(/\s+/g, ' ').slice(0, 70);
             const st = b.querySelector('.hist-statut');
             st.className = 'hist-statut ' + h.statut;
-            st.textContent = (ETIQUETTES[h.statut] || h.statut) + ' · ' + dateCourte(h.statut === 'programme' && h.programme ? h.programme : (h.maj || h.cree));
+            st.textContent = etiquette(h) + ' · ' + dateCourte(h.statut === 'programme' && h.programme ? h.programme : (h.maj || h.cree));
             b.addEventListener('click', () => ouvrirPublication(h));
             li.appendChild(b);
             ul.appendChild(li);
@@ -1515,10 +1549,11 @@ let publicationOuverte = null;
 function ouvrirPublication(h) {
     publicationOuverte = h;
     const a = h.apercu || {};
-    $('pub-titre').textContent = h.titre;
+    $('pub-titre').textContent = h.titre || 'Publication';
     $('pub-statut').className = 'hist-statut ' + h.statut;
-    $('pub-statut').textContent = ETIQUETTES[h.statut] || h.statut;
+    $('pub-statut').textContent = etiquette(h);
     $('pub-date').textContent = h.statut === 'programme' && h.programme ? 'Programmée pour le ' + dateLisible(h.programme)
+        : h.statut === 'attente' ? 'Demandée le ' + dateLisible(h.cree || h.maj)
         : (h.statut === 'brouillon' ? 'Créé le ' : 'Mis à jour le ') + dateLisible(h.maj || h.cree) + (a.version ? ' · version ' + a.version : '');
     const media = $('pub-media');
     media.innerHTML = '';
@@ -1526,7 +1561,9 @@ function ouvrirPublication(h) {
     if (vid) { media.className = 'post-media n1 avec-video'; media.appendChild(elementVideo(vid, 'post-video')); }
     else if (imagesDe(a).length) grillePhotos(media, imagesDe(a), 'post-media');
     else { media.className = 'post-media vide'; media.textContent = '🏠'; }
-    texteAvecHashtags($('pub-texte'), a.texte);
+    texteAvecHashtags($('pub-texte'), a.texte || (h.statut === 'attente'
+        ? '⏳ L\'agent prépare cette publication. Elle passera dans « Brouillons » dès qu\'elle sera prête (cette fenêtre se met à jour toute seule).' + (h.demande ? '\n\nVotre demande : « ' + h.demande + ' »' : '')
+        : h.message || ''));
     $('pub-reseaux').textContent = (h.reseaux && h.reseaux.length) ? 'Réseaux : ' + listeFr(h.reseaux.map(nomReseau)) : '';
     // Un brouillon peut être repris tant que l'agent l'attend (2 jours maximum côté n8n).
     const recent = Date.now() - new Date(h.maj || h.cree).getTime() < 2 * 864e5;
@@ -1845,7 +1882,8 @@ function attendreFichier(type) {
     if (!type) { retirerPiece(); return; }
     const video = type === 'video';
     $('conv-fichier').accept = video ? 'video/mp4,video/quicktime,video/webm' : 'image/jpeg,image/png,image/webp';
-    $('conv-joindre').title = video ? 'Joindre une vidéo' : 'Joindre une photo';
+    $('conv-fichier').multiple = type === 'images';
+    $('conv-joindre').title = video ? 'Joindre une vidéo' : type === 'images' ? 'Joindre les photos du bien' : 'Joindre une photo';
     $('conv-joindre').setAttribute('aria-label', $('conv-joindre').title);
 }
 function lireFichier(f) {
@@ -1875,16 +1913,16 @@ function retirerPiece() {
 function remettrePiece(fichier) {
     conv.piece = fichier;
     if (fichier.video) $('conv-piece-video').src = fichier.dataUrl; else $('conv-piece-img').src = fichier.dataUrl;
-    $('conv-piece-nom').textContent = fichier.nom;
+    $('conv-piece-nom').textContent = fichier.photos ? nomPhotos(fichier.photos.length) : fichier.nom;
     $('conv-piece-img').hidden = !!fichier.video;
     $('conv-piece-video').hidden = !fichier.video;
     $('conv-piece').hidden = false;
 }
-async function compresserPhoto(f) {
+async function compresserPhoto(f, max = PHOTO_MAX) {
     const url = URL.createObjectURL(f);
     try {
         const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('image illisible')); i.src = url; });
-        const r = Math.min(1, PHOTO_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+        const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
         const c = document.createElement('canvas');
         c.width = Math.round(img.naturalWidth * r);
         c.height = Math.round(img.naturalHeight * r);
@@ -1895,7 +1933,34 @@ async function compresserPhoto(f) {
         URL.revokeObjectURL(url);
     }
 }
+const nomPhotos = n => '📸 ' + n + ' photo' + (n > 1 ? 's' : '') + (n < PHOTOS_MIN ? ' (encore ' + (PHOTOS_MIN - n) + ' minimum)' : '') + ' · la 1re sert de couverture';
+/** Présentation : les photos choisies s'ajoutent aux précédentes (de PHOTOS_MIN à PHOTOS_MAX). Plus légères (1280 px) : elles partent toutes ensemble. */
+async function choisirPhotosBien(fichiers) {
+    const deja = conv.piece && conv.piece.photos ? conv.piece.photos : [];
+    const bons = fichiers.filter(f => /^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= 20 * 1024 * 1024);
+    if (bons.length < fichiers.length) toast('Certaines photos ont été ignorées (JPG, PNG ou WebP, 20 Mo maximum).', 'err');
+    const place = PHOTOS_MAX - deja.length;
+    if (bons.length > place) toast('Maximum ' + PHOTOS_MAX + ' photos : les suivantes ont été ignorées.', 'err');
+    $('conv-fichier').value = '';
+    try {
+        const nouvelles = [];
+        for (const f of bons.slice(0, Math.max(0, place))) nouvelles.push(await compresserPhoto(f, 1280));
+        const photos = [...deja, ...nouvelles];
+        if (!photos.length) return;
+        conv.piece = { ...photos[0], photos };
+        $('conv-piece-img').src = photos[0].dataUrl;
+        $('conv-piece-nom').textContent = nomPhotos(photos.length);
+        $('conv-piece-img').hidden = false;
+        $('conv-piece-video').hidden = true;
+        $('conv-piece').hidden = false;
+        $('conv-input').focus({ preventScroll: true });
+        if (assistant) assistant.apresFichier();
+    } catch (e) {
+        toast('Impossible de lire une des photos.', 'err');
+    }
+}
 async function choisirPhoto() {
+    if (conv.fichierAttendu === 'images') return choisirPhotosBien([...$('conv-fichier').files]);
     const f = $('conv-fichier').files[0];
     if (!f) return;
     const video = conv.fichierAttendu === 'video';
@@ -2125,8 +2190,12 @@ async function init() {
             const cles = historique.filter(h => h.statut === 'brouillon').map(h => h.cle);
             demanderSuppression(cles, (cles.length > 1 ? 'Supprimer les ' + cles.length + ' brouillons ? Ils disparaîtront' : 'Supprimer le brouillon ? Il disparaîtra') + ' de l\'historique. Cette action est définitive.');
         });
+        $('hist-suppr-attente').addEventListener('click', () => {
+            const cles = historique.filter(h => h.statut === 'attente').map(h => h.cle);
+            demanderSuppression(cles, (cles.length > 1 ? 'Retirer les ' + cles.length + ' demandes en attente de l\'historique ?' : 'Retirer la demande en attente de l\'historique ?') + ' Une création déjà lancée peut quand même réapparaître quand elle sera prête.');
+        });
         $('hist-suppr-publications').addEventListener('click', () => {
-            const cles = historique.filter(h => h.statut !== 'brouillon').map(h => h.cle);
+            const cles = historique.filter(h => !['attente', 'brouillon'].includes(h.statut)).map(h => h.cle);
             demanderSuppression(cles, (cles.length > 1 ? 'Supprimer les ' + cles.length + ' publications de l\'historique ? Elles restent en ligne' : 'Supprimer la publication de l\'historique ? Elle reste en ligne') + ' sur Instagram et Facebook : seule la trace sur le site est effacée. Cette action est définitive.');
         });
         $('pub-supprimer').addEventListener('click', () => {
@@ -2141,15 +2210,6 @@ async function init() {
             const ok = $('dlg-confirmer').returnValue === 'ok', action = ok ? apresConfirmation : siAnnulation;
             apresConfirmation = siAnnulation = null;
             if (action) action(); else if (ok) supprimerHistorique();
-        });
-        $('hist-7jours').addEventListener('change', e => {
-            if (bloque()) { e.target.checked = !e.target.checked; return; }
-            const actif = e.target.checked;
-            const n = actif ? tropAnciens().length : 0;
-            if (!n) { changerSeptJours(actif); return; }
-            demanderSuppression([], (n > 1 ? n + ' éléments ont' : '1 élément a') + ' plus de 7 jours et ' + (n > 1 ? 'seront supprimés' : 'sera supprimé')
-                + ' tout de suite. Ensuite, tout ce qui dépasse 7 jours sera supprimé automatiquement. Les publications restent en ligne sur Instagram et Facebook.',
-                { ok: () => changerSeptJours(true), annuler: () => { e.target.checked = false; } });
         });
         chargerHistorique();
         initVisionneuse();

@@ -336,13 +336,24 @@ export const AGENTS = {
                     etat: 'validation'
                 }
                 : { messages: ['Il me faut une photo du bien : cliquez sur 📎 pour l\'ajouter.'], fichier: 'image', saisie: 'Votre demande (facultatif)', etat: 'evenement_photo' },
-            'Présentation': { messages: ['Sur quel bien porte la présentation ? Indiquez son identifiant.'], saisie: 'Ex. : p001', etat: 'presentation_id' },
-            presentation_id: texte => ({
-                messages: ['Bien ' + texte + ' trouvé. Quelle bannière faut-il mettre sur la publication ?'],
-                choix: ['Nouveau', 'Nouveau (sans prix)', 'Vendu', 'Sans bannière'],
-                etat: 'presentation_banniere',
-                donnees: { bienId: texte }
-            }),
+            'Présentation': { messages: ['Quelle bannière faut-il mettre sur la publication ?'], choix: ['Nouveau', 'Nouveau (sans prix)', 'Vendu', 'Sans bannière'], etat: 'presentation_banniere' },
+            // Demande complète du site : photos du bien + description (texte), bannière et meubles déjà choisis.
+            presentation_photos: (texte, d, fichier) => {
+                const ban = d.banniere || 'Sans bannière', meubles = d.meubles === 'Ajouter des meubles';
+                const photos = fichier && fichier.photos ? fichier.photos.map(p => p.dataUrl) : [];
+                return {
+                    messages: ['Voici l\'aperçu de la présentation (' + photos.length + ' photos, bannière : ' + ban + ', ' + (meubles ? 'avec meubles ajoutés' : 'photos telles quelles') + '). Vérifiez-la, puis validez.'
+                        + (meubles ? ' (Simulation : aucun meuble n\'a vraiment été ajouté.)' : '')],
+                    apercu: {
+                        titre: 'Présentation du bien',
+                        texte: (ban === 'Vendu' ? '✅ Vendu !' : ban.startsWith('Nouveau') ? '🏡 Nouveau bien à vendre !' : '🏡 À vendre') + '\n' + (texte || '') + '\nContactez-nous pour en savoir plus.',
+                        images: photos,
+                        banniere: ban,
+                        reseaux: ['Facebook', 'Instagram']
+                    },
+                    etat: 'validation'
+                };
+            },
             presentation_banniere: texte => ({
                 messages: ['Bannière « ' + texte + ' » notée. Voulez-vous ajouter des meubles sur les photos (home staging virtuel) ou les laisser telles quelles ?'],
                 choix: [

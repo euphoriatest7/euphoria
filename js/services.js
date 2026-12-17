@@ -7,7 +7,7 @@
      demandes/{id}/messages/{id} = { de: 'agence'|'admin', auteur, texte, cree } — la suite de la discussion
      config/notifications = { emailAdmin }
    En mode aperçu, tout est simulé dans le navigateur (localStorage). */
-import { APERCU, outilsFirebase, emailDonnees, emailConnecte, lectureSeule, jetonId, supprimerCompte, noterInvitation } from './auth.js';
+import { APERCU, outilsFirebase, emailDonnees, emailConnecte, lectureSeule, jetonId, supprimerCompte, noterInvitation, PREFIXE_STATS } from './auth.js';
 import { NOTIFICATIONS_URL } from './firebase-config.js';
 import { dernieresTraces, tracer } from './traces.js';
 
@@ -267,8 +267,10 @@ export async function enregistrerConfig(c) {
 }
 
 /* ---------- Statistiques : historique sur une période ---------- */
-/** Historique d'un compte sur les « jours » derniers jours (l'admin peut passer l'e-mail d'une agence). */
-export async function historiquePeriode(jours, email) {
+/** Historique d'un compte sur les « jours » derniers jours (l'admin peut passer l'e-mail d'une agence).
+    avecStats : ajoute les éléments déjà supprimés (plus de 7 jours), reconstitués à partir des compteurs anonymes
+    ({ _stat: true, parcours, statut, reseaux, apercu.version, cree } — sans texte ni image). Pour les statistiques uniquement. */
+export async function historiquePeriode(jours, email, avecStats = false) {
     const depuis = new Date(Date.now() - jours * 864e5).toISOString();
     if (APERCU) {
         let l = email ? [] : lireLS('euphoria-historique', []);
@@ -278,7 +280,26 @@ export async function historiquePeriode(jours, email) {
     const { db, S } = await outilsFirebase();
     const col = S.collection(db, 'comptes', email || await emailDonnees(), 'historique');
     const snap = await S.getDocs(S.query(col, S.where('cree', '>=', depuis), S.orderBy('cree', 'desc'), S.limit(2000)));
-    return snap.docs.map(d => ({ cle: d.id, ...d.data() }));
+    const liste = snap.docs.map(d => ({ cle: d.id, ...d.data() }));
+    if (!avecStats) return liste;
+    const mois = [], d = new Date(depuis), fin = new Date();
+    d.setDate(1);
+    while (d <= fin) { mois.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); d.setMonth(d.getMonth() + 1); }
+    const docs = await Promise.all(mois.map(m => S.getDoc(S.doc(col, PREFIXE_STATS + m)).catch(() => null)));
+    let n = 0;
+    docs.forEach(s => {
+        if (!s || !s.exists()) return;
+        const { mois: m = '', compteurs = {} } = s.data();
+        Object.entries(compteurs).forEach(([cle, nb]) => {
+            const [jj, parcours, statut, reseaux, versions, depuisPhoto] = cle.split('|');
+            const cree = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, Number(jj), 12).toISOString();
+            if (cree < depuis) return;
+            for (let i = 0; i < Math.min(Number(nb) || 0, 5000); i++) liste.push({ cle: 'stat' + (n++), _stat: true, parcours, type: parcours, statut,
+                reseaux: reseaux ? reseaux.split('+') : undefined, apercu: { version: Number(versions) || 1 },
+                donnees: depuisPhoto === '1' ? { source: 'photo' } : {}, cree, maj: cree });
+        });
+    });
+    return liste;
 }
 /** Données d'exemple pour l'aperçu des statistiques. */
 function historiqueExemple(email = '') {
@@ -399,6 +420,7 @@ export const ACTIONS_JOURNAL = {
     note_interne: { nom: 'Note interne ajoutée', icone: '🔒', groupe: 'demandes' },
     demande_assignee: { nom: 'Demande assignée', icone: '📌', groupe: 'demandes' },
     erreurs_effacees: { nom: 'Erreurs d\'agents effacées', icone: '🚨', groupe: 'reglages' },
+    nettoyage: { nom: 'Base nettoyée', icone: '🧹', groupe: 'reglages' },
     reponse_type: { nom: 'Réponses types modifiées', icone: '📋', groupe: 'demandes' },
     demande_email: { nom: 'Agence prévenue par e-mail', icone: '✉️', groupe: 'demandes' },
     prolongation: { nom: 'Contrat prolongé', icone: '⏩', groupe: 'contrats' },
@@ -735,4 +757,58 @@ export async function supprimerErreurs(ids) {
     if (APERCU) { ecrireLS(CLE_ERREURS, lireLS(CLE_ERREURS, []).filter(e => !ids.includes(e.id))); return; }
     const { db, S } = await outilsFirebase();
     for (let i = 0; i < ids.length; i += 400) { const lot = S.writeBatch(db); ids.slice(i, i + 400).forEach(id => lot.delete(S.doc(db, 'erreurs', id))); await lot.commit(); }
+}
+
+/* ---------- Admin : nettoyage de la base (rester dans le quota gratuit de Firestore) ----------
+   Supprime ce qui ne sert plus, plus vieux que « jours » :
+   - erreurs : erreurs des agents (vues ou non) ;
+   - journal : journal des actions admin ;
+   - historique : demandes en échec, rejetées ou restées « en attente » dans l'historique des agences ;
+   - demandes : demandes résolues (avec leurs messages et notes internes).
+   Les publications, brouillons, comptes, documents et paiements ne sont jamais touchés. */
+export const NETTOYAGE_MAX = 5000;      // par passage (quota gratuit : 20 000 suppressions par jour)
+export async function analyserNettoyage(jours, quoi) {
+    const limite = new Date(Date.now() - jours * 864e5).toISOString();
+    const vieux = (d, ...champs) => { const v = champs.map(c => d[c]).find(Boolean); return !!v && String(v) < limite; };
+    const plan = { erreurs: [], journal: [], historique: [], demandes: [] };
+    if (APERCU) {
+        if (quoi.erreurs) plan.erreurs = lireLS(CLE_ERREURS, []).filter(e => vieux(e, 'quand')).map(e => e.id);
+        if (quoi.journal) plan.journal = lireLS(CLE_JOURNAL, []).filter(l => vieux(l, 'quand')).map(l => l.quand);
+        if (quoi.demandes) plan.demandes = demandesApercu().filter(d => d.statut === 'resolu' && vieux(d, 'maj', 'cree')).map(d => d.id);
+        return plan;
+    }
+    const { db, S } = await outilsFirebase();
+    const avant = (col, champ) => S.getDocs(S.query(S.collection(db, col), S.where(champ, '<', limite), S.limit(NETTOYAGE_MAX)));
+    if (quoi.erreurs) plan.erreurs = (await avant('erreurs', 'quand')).docs.map(d => d.ref);
+    if (quoi.journal) plan.journal = (await avant('journal', 'quand')).docs.map(d => d.ref);
+    if (quoi.historique) {
+        for (const c of (await S.getDocs(S.collection(db, 'comptes'))).docs) {
+            const snap = await S.getDocs(S.query(S.collection(db, 'comptes', c.id, 'historique'), S.where('statut', 'in', ['erreur', 'rejete', 'attente'])));
+            plan.historique.push(...snap.docs.filter(d => vieux(d.data(), 'maj', 'cree')).map(d => d.ref));
+        }
+    }
+    if (quoi.demandes) plan.demandes = (await S.getDocs(S.query(S.collection(db, 'demandes'), S.where('statut', '==', 'resolu'))))
+        .docs.filter(d => vieux(d.data(), 'maj', 'cree')).map(d => d.id);
+    return plan;
+}
+/** Supprime ce que analyserNettoyage a trouvé. Renvoie le nombre de documents supprimés. */
+export async function executerNettoyage(plan, progression = () => {}) {
+    let n = 0;
+    if (APERCU) {
+        ecrireLS(CLE_ERREURS, lireLS(CLE_ERREURS, []).filter(e => !plan.erreurs.includes(e.id)));
+        ecrireLS(CLE_JOURNAL, lireLS(CLE_JOURNAL, []).filter(l => !plan.journal.includes(l.quand)));
+        for (const id of plan.demandes) await supprimerDemande(id);
+        return plan.erreurs.length + plan.journal.length + plan.demandes.length;
+    }
+    const { db, S } = await outilsFirebase();
+    const refs = [...plan.erreurs, ...plan.journal, ...plan.historique].slice(0, NETTOYAGE_MAX);
+    for (let i = 0; i < refs.length; i += 400) {
+        const lot = S.writeBatch(db);
+        refs.slice(i, i + 400).forEach(r => lot.delete(r));
+        await lot.commit();
+        n += Math.min(400, refs.length - i);
+        progression(n + ' supprimé(s)…');
+    }
+    for (const id of plan.demandes) { await supprimerDemande(id); n++; progression(n + ' supprimé(s)…'); }
+    return n;
 }
