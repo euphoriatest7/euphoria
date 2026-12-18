@@ -179,7 +179,7 @@ export const AGENTS = {
                     : { messages: ['Choisissez une des deux options.'], choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }], etat: 'video_source' },
             video_duree: texte => ['15', '30', '60'].includes(texte)
                 ? {
-                    messages: ['⏱️ Montage de ' + texte + ' secondes.\n\n🎬 Envoyez maintenant votre vidéo :\n• 📎 en fichier joint (MP4, MOV ou WebM, 500 Mo maximum),\n• ou 🔗 en collant son lien Google Drive (partagé « Tous les utilisateurs disposant du lien »).\n\n✍️ Ajoutez vos instructions dans le même message (texte à afficher, ambiance de la musique…).'],
+                    messages: ['⏱️ Montage de ' + texte + ' secondes.\n\n🎬 Envoyez maintenant votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message (texte à afficher, ambiance de la musique…).'],
                     fichier: 'video',
                     saisie: 'Vos instructions (ex. villa 4 chambres à Tournai, musique dynamique)',
                     etat: 'video_lien',
@@ -199,7 +199,7 @@ export const AGENTS = {
                     },
                     etat: 'validation'
                 }
-                : { messages: ['🎬 Il me faut votre vidéo : ajoutez-la avec le bouton 📎, ou collez son lien Google Drive avec vos instructions.'], fichier: 'video', saisie: 'Vos instructions', etat: 'video_lien' },
+                : { messages: ['🎬 Il me faut votre vidéo : ajoutez-la avec le bouton 📎, avec vos instructions si vous voulez.'], fichier: 'video', saisie: 'Vos instructions', etat: 'video_lien' },
             video_effet: texte => ['Avant / Après', 'Sans'].includes(texte)
                 ? {
                     messages: [(texte === 'Sans' ? '🎞️ C\'est noté, sans avant / après.' : '↔️ C\'est noté, la vidéo montrera l\'avant puis l\'après.')

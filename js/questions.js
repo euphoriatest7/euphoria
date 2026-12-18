@@ -63,6 +63,8 @@ function lireChoix(etat, texte) {
             return m >= 10 && m <= 90 ? String(m) : null;
         }
         case 'video_musique':
+            // Bouton cliqué : la valeur arrive en anglais (calm, luxury…), elle ne passe pas les mots français ci-dessous.
+            if (Object.hasOwn(NOMS_MUSIQUE, t.trim())) return t.trim();
             if (/sans|pas de|aucune|silence|none/.test(t)) return 'none';
             if (/dynami|energi|rythm/.test(t)) return 'dynamic';
             if (/calme|douce|zen|tranquil|relax/.test(t)) return 'calm';
@@ -77,7 +79,7 @@ function lireChoix(etat, texte) {
             if (/photo|story|image/.test(t)) return 'Photo';
             return null;
         case 'avis_duree': {
-            if (/complet|entier|tout|sans limite/.test(t)) return '0';
+            if (t.trim() === '0' || /complet|entier|tout|sans limite/.test(t)) return '0';   // '0' = bouton « Vidéo complète »
             const n = Number((t.match(/\d+/) || [])[0]);
             const m = /minute/.test(t) ? (n || 1) * 60 : n;
             return m >= 5 && m <= 180 ? String(m) : null;
@@ -149,7 +151,7 @@ function question(etat, d) {
             return { messages: ['⏱️ Reel de ' + d.duree + ' secondes.', '🎵 Quelle musique de fond ? (elle reste toujours sous la voix)'], choix: MUSIQUES, saisie: LIBRE, etat };
         case 'video_lien':
             return {
-                messages: ['🎵 Musique : ' + (NOMS_MUSIQUE[d.musiqueChoisie] || 'choisie par l\'IA') + '.\n\n🎬 Envoyez maintenant votre vidéo :\n• 📎 en fichier joint (MP4, MOV ou WebM, 500 Mo maximum),\n• ou 🔗 en collant son lien Google Drive (partagé « Tous les utilisateurs disposant du lien »).\n\n✍️ Ajoutez vos instructions dans le même message si vous voulez (texte à afficher en titre, passages à garder…). Le « Bonjour » du début est toujours gardé.'],
+                messages: ['🎵 Musique : ' + (NOMS_MUSIQUE[d.musiqueChoisie] || 'choisie par l\'IA') + '.\n\n🎬 Envoyez maintenant votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message si vous voulez (texte à afficher en titre, passages à garder…). Le « Bonjour » du début est toujours gardé.'],
                 fichier: 'video', saisie: 'Vos instructions (ex. villa 4 chambres à Tournai, titre : Coup de cœur à Tournai)', etat
             };
         case 'video_effet':
