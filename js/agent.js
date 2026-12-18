@@ -360,6 +360,39 @@ function traiterReponse(rep, texte) {
    Le site pose lui-même les questions (questions.js), puis envoie la demande complète à n8n. n8n répond
    tout de suite « reçu » (attente: true) et continue seul : le résultat arrive dans l'historique
    (Firestore, écrit par n8n avec le jeton de l'utilisateur). Le site n'interroge plus n8n en boucle. */
+/* ---------- Relancer l'envoi ----------
+   Chaque demande complète envoyée à n8n est gardée en mémoire (avec ses photos / sa vidéo) le temps de la visite.
+   Si l'agent échoue (serveur injoignable, crédit IA épuisé, erreur…), « Relancer l'envoi » renvoie exactement
+   la même demande, sans reposer les questions. Après un rechargement de la page, la mémoire est perdue. */
+const derniersEnvois = new Map();
+const DEMANDE_BLOQUEE = 10 * 60000;      // « En attente » depuis plus de 10 min : l'agent a sans doute échoué sans prévenir
+const choixApresEchec = cle => [
+    ...(derniersEnvois.has(cle) ? [{ label: '🔁 Relancer l\'envoi', action: () => relancerEnvoi(cle) }] : []),
+    { label: '↺ Recommencer', valeur: 'Recommencer' }
+];
+async function relancerEnvoi(cle) {
+    const e = derniersEnvois.get(cle);
+    if (!e || conv.occupe || bloque()) return;
+    if ($('dlg-publication').open) $('dlg-publication').close();
+    if (assistant) assistant.oublier();
+    if (conv.etat || conv.session) quitterParcours();
+    // Nouvelle session : l'ancienne ligne (échec ou attente bloquée) est retirée de l'historique.
+    const ancien = historique.find(h => h.cle === cle);
+    if (ancien && ['erreur', 'attente'].includes(ancien.statut)) {
+        historique = historique.filter(h => h.cle !== cle);
+        afficherHistorique();
+        effacerHistorique([cle]).catch(err => log('Ancienne demande non supprimée : ' + err.message + '.', 'err'));
+    }
+    derniersEnvois.delete(cle);
+    Object.assign(conv, { session: nouvelleSession(), parcours: e.parcours, type: e.type, titre: e.titre, etat: e.etat, donnees: { ...e.donnees } });
+    if (e.fichier) remettrePiece(e.fichier);
+    $('chat-sub').textContent = e.titre || 'Votre agent IA';
+    ouvrirChat();
+    bulle('agent', '🔁 Je relance l\'envoi de votre demande.');
+    log('Relance de la demande « ' + (e.titre || e.parcours || '') + ' ».');
+    return envoyer(e.texte);
+}
+
 const DECISIONS = { Valider: 'publication', Programmer: 'programmation', Modifier: 'modification', Annuler: 'rejet' };
 /** Demandes envoyées depuis cette discussion : leur résultat y sera réaffiché dès qu'il arrive (si l'agence n'a pas commencé autre chose). */
 const attenduesDansChat = new Set();
@@ -490,6 +523,7 @@ async function envoyer(texte, affiche) {
             attente.classList.add('typing');
             attente.innerHTML = '<i></i><i></i><i></i>';
         }
+        if (conv.etat !== 'validation') derniersEnvois.set(conv.session, { parcours: conv.parcours, type: conv.type, titre: conv.titre, etat: conv.etat, texte, donnees: { ...conv.donnees }, fichier: envoi });
         const rep = await interrogerN8n(texte, envoi);
         attente.remove();
         if (texte === 'Modifier') { delete conv.donnees.consigne; delete conv.donnees.apercuActuel; }
@@ -512,7 +546,7 @@ async function envoyer(texte, affiche) {
         bulle('agent', e.code === 'acces-refuse' ? '🔒 Accès refusé par le serveur (' + e.message.replace(/^accès refusé : /, '') + '). Déconnectez-vous puis reconnectez-vous ; si cela continue, contactez EuphorIA.' : /vidéo|Google Drive/.test(e.message) ? 'Désolé, la vidéo n\'a pas pu être envoyée (' + e.message + '). Réessayez dans un instant.' : 'Désolé, l\'agent ne répond pas pour le moment. Réessayez dans un instant.', 'err');
         log('Erreur : ' + e.message + '.', 'err');
         statut('Échec', 'err');
-        afficherChoix(['Recommencer']);
+        afficherChoix(conv.etat !== 'validation' ? choixApresEchec(conv.session) : ['Recommencer']);
     }
     conv.occupe = false;
     if (assistant) {
@@ -1180,6 +1214,15 @@ function confirmerProgrammation() {
 const listeFr = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l.at(-1);
 let cibles = null;          // réseaux cochés pour l'aperçu en cours
 let ciblesModifiees = false; // true dès que l'agence coche ou décoche elle-même
+/* Format de diffusion : publication (fil) ou story. Proposé pour les photos, vidéos et événements ;
+   part vers n8n dans donnees.diffusion ('publication' | 'story'). */
+const FORMATS = [['publication', '📰 Publication'], ['story', '📱 Story']];
+const storyPossible = () => ['photos', 'video', 'evenement'].includes(conv.parcours);
+const diffusion = () => storyPossible() && conv.donnees.diffusion === 'story' ? 'story' : 'publication';
+function choisirDiffusion(f) {
+    conv.donnees = { ...conv.donnees, diffusion: f };
+    majValidation();
+}
 
 function reseauxConnectes() {
     if (!reseaux) return [];
@@ -1221,8 +1264,24 @@ function majValidation() {
         liste.appendChild(lab);
     });
 
+    // Format : publication ou story
+    $('format-choix').hidden = !storyPossible();
+    const fl = $('format-liste');
+    fl.innerHTML = '';
+    if (storyPossible()) FORMATS.forEach(([f, label]) => {
+        const lab = document.createElement('label');
+        lab.className = 'cible';
+        const rb = document.createElement('input');
+        rb.type = 'radio'; rb.name = 'format'; rb.value = f; rb.checked = diffusion() === f;
+        rb.addEventListener('change', () => choisirDiffusion(f));
+        const nom = document.createElement('span');
+        nom.textContent = label;
+        lab.append(rb, nom);
+        fl.appendChild(lab);
+    });
+
     const choisis = cibles ? [...cibles] : [];
-    $('post-reseaux').textContent = choisis.length ? 'Publication prévue sur : ' + listeFr(choisis.map(nomReseau)) : '';
+    $('post-reseaux').textContent = choisis.length ? (diffusion() === 'story' ? 'Story prévue sur : ' : 'Publication prévue sur : ') + listeFr(choisis.map(nomReseau)) : '';
 
     // Même choix dans la bulle Euphoria, pour ne pas avoir à chercher sur la page.
     const cc = $('conv-cibles');
@@ -1245,6 +1304,21 @@ function majValidation() {
             b.addEventListener('click', () => basculerCible(r, !on));
             cc.appendChild(b);
         });
+        if (storyPossible() && connectes.length) {
+            const sep = document.createElement('span');
+            sep.className = 'conv-cibles-sep';
+            cc.appendChild(sep);
+            FORMATS.forEach(([f, label]) => {
+                const on = diffusion() === f;
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'conv-cible format' + (on ? ' on' : '');
+                b.setAttribute('aria-pressed', String(on));
+                b.textContent = (on ? '✓ ' : '') + label;
+                b.addEventListener('click', () => choisirDiffusion(f));
+                cc.appendChild(b);
+            });
+        }
         if (!connectes.length) {
             const lien = document.createElement('button');
             lien.type = 'button';
@@ -1268,8 +1342,8 @@ async function verifierAvantPublication() {
     await reseaux.rafraichir();            // statut frais, demandé à n8n (met aussi les cases à jour)
     const choisis = cibles ? [...cibles] : [];
     if (choisis.length) {
-        conv.donnees = { ...conv.donnees, reseaux: choisis };
-        log('Publication demandée sur : ' + listeFr(choisis.map(nomReseau)) + '.');
+        conv.donnees = { ...conv.donnees, reseaux: choisis, diffusion: diffusion() };
+        log((diffusion() === 'story' ? 'Story' : 'Publication') + ' demandée sur : ' + listeFr(choisis.map(nomReseau)) + '.');
         return true;
     }
     const aucun = !reseauxConnectes().length;
@@ -1498,6 +1572,7 @@ function recevoirHistorique(liste) {
                 : h.statut === 'publie' ? '✅ ' + titre + ' est publiée.'
                 : h.statut === 'programme' ? '🗓 ' + titre + ' est programmée' + (h.programme ? ' pour le ' + dateLisible(h.programme) : '') + '.'
                 : etiquette(h) + ' : ' + titre + '.', h.statut === 'erreur' ? 'err' : '');
+            if (h.statut === 'erreur' && derniersEnvois.has(h.cle)) afficherChoix(choixApresEchec(h.cle));
             continue;
         }
         if (h.statut === 'brouillon') toast('📝 ' + titre + ' est prête : retrouvez-la dans « Brouillons ».', 'ok');
@@ -1580,6 +1655,8 @@ function ouvrirPublication(h) {
     // Un brouillon peut être repris tant que l'agent l'attend (2 jours maximum côté n8n).
     const recent = Date.now() - new Date(h.maj || h.cree).getTime() < 2 * 864e5;
     $('pub-reprendre').hidden = h.statut !== 'brouillon';
+    const bloquee = h.statut === 'attente' && !h.enCours && Date.now() - new Date(h.maj || h.cree).getTime() > DEMANDE_BLOQUEE;
+    $('pub-relancer').hidden = !(derniersEnvois.has(h.cle) && (h.statut === 'erreur' || bloquee));
     $('pub-reprendre').disabled = !recent;
     $('pub-reprendre').title = recent ? '' : 'Plus de 2 jours : l\'agent n\'attend plus ce brouillon.';
     $('dlg-publication').showModal();
@@ -2224,6 +2301,7 @@ async function init() {
                 : 'Supprimer cette publication de l\'historique ? Elle reste en ligne sur les réseaux. Cette action est définitive.');
         });
         $('pub-reprendre').addEventListener('click', reprendreBrouillon);
+        $('pub-relancer').addEventListener('click', () => publicationOuverte && relancerEnvoi(publicationOuverte.cle));
         $('dlg-confirmer').addEventListener('close', () => {
             const ok = $('dlg-confirmer').returnValue === 'ok', action = ok ? apresConfirmation : siAnnulation;
             apresConfirmation = siAnnulation = null;

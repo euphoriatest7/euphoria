@@ -450,6 +450,8 @@ a { color: var(--sky); }
 }
 .cible:has(input:checked) { border-color: var(--blue-l); background: rgba(37, 99, 235, .18); }
 .cible.off { opacity: .5; cursor: not-allowed; font-weight: 500; }
+.cible:has(input[type=radio]) { padding-left: 12px; }
+.conv-cibles-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
 .cible input { width: 17px; height: 17px; accent-color: #3b82f6; cursor: inherit; }
 .cible .reseau-logo { width: 26px; height: 26px; border-radius: 7px; background-size: 16px; }
 .cible.instagram .reseau-logo { background-size: 16px, cover; }

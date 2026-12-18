@@ -145,6 +145,10 @@
                     <legend>Publier sur</legend>
                     <div class="cibles-liste" id="cibles-liste"></div>
                 </fieldset>
+                <fieldset class="cibles" id="format-choix" hidden>
+                    <legend>Format</legend>
+                    <div class="cibles-liste" id="format-liste"></div>
+                </fieldset>
                 <button class="btn" id="btn-valider" type="button">✓ Publier maintenant</button>
                 <button class="btn-small" id="btn-modifier" type="button">✏️ Modifier</button>
                 <button class="btn-small" id="btn-programmer" type="button">🕒 Programmer</button>
@@ -215,7 +219,7 @@
         <input type="file" id="conv-fichier" accept="image/jpeg,image/png,image/webp" hidden/>
         <button class="chat-icon-btn conv-joindre" id="conv-joindre" type="button" hidden aria-label="Joindre une photo" title="Joindre une photo">📎</button>
         <label for="conv-input" class="sr-only">Votre réponse</label>
-        <textarea id="conv-input" rows="1" maxlength="600" placeholder="Votre réponse…" disabled></textarea>
+        <textarea id="conv-input" rows="1" maxlength="5000" placeholder="Votre réponse…" disabled></textarea>
         <button class="chat-icon-btn conv-joindre" id="conv-micro" type="button" hidden aria-label="Parler à Euphoria" title="Parler à Euphoria">🎙️</button>
         <button class="btn conv-send" type="submit" aria-label="Envoyer" disabled>➤</button>
     </form>
@@ -257,6 +261,7 @@
             <button class="btn-small btn-rejeter" id="pub-supprimer" type="button">🗑️ Supprimer</button>
             <button class="btn-small" value="fermer" type="submit">Fermer</button>
             <button class="btn" id="pub-reprendre" type="button" hidden>↩️ Reprendre</button>
+            <button class="btn" id="pub-relancer" type="button" hidden>🔁 Relancer l'envoi</button>
         </div>
     </form>
 </dialog>

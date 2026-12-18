@@ -61,7 +61,7 @@ function assainir(d, clesEvenements) {
     return {
         type: un(TYPES, d.type), avantApres: vraiFaux(d.avantApres), sourceVideo: un(['raccourcir', 'photo'], d.sourceVideo),
         duree: un([15, 30, 60], Number(d.duree)), banniere: un(BANNIERES, d.banniere), meubles: vraiFaux(d.meubles),
-        evenement: un(clesEvenements, d.evenement), format: un(['photo', 'video'], d.format), description: phrase(d.description, 600)
+        evenement: un(clesEvenements, d.evenement), format: un(['photo', 'video'], d.format), description: phrase(d.description, 5000)
     };
 }
 /* Type de publication : on se fie d'abord aux mots prononcés. L'IA a tendance à garder le type précédent. */
@@ -171,7 +171,7 @@ export function initAssistant(p) {
         const t = ++a.tour;
         a.occupe = true;
         // Ce que l'agence a pu corriger à la main dans la description fait foi.
-        if (conv.fichierAttendu && !$('conv-input').disabled) a.demande.description = phrase($('conv-input').value, 600);
+        if (conv.fichierAttendu && !$('conv-input').disabled) a.demande.description = phrase($('conv-input').value, 5000);
         if (texte) p.bulle('moi', texte);
         afficherEtat('reflechit');
         const attente = p.bulle('agent', '', 'typing');
@@ -284,7 +284,7 @@ export function initAssistant(p) {
             return demanderFichier();
         }
         // Dernière question d'une présentation : la phrase dite est la précision (ou « non merci »).
-        if (conv.etat === 'presentation_precisions') return p.envoyer(NON.test(sansAccents(entendu)) && String(entendu).trim().split(/\s+/).length <= 4 ? 'Non merci' : String(entendu).trim().slice(0, 600));
+        if (conv.etat === 'presentation_precisions') return p.envoyer(NON.test(sansAccents(entendu)) && String(entendu).trim().split(/\s+/).length <= 4 ? 'Non merci' : String(entendu).trim().slice(0, 5000));
         const e = ETAPES[conv.etat];
         if (e) {
             // La réponse à la question posée vient des mots prononcés, pas d'une supposition de l'IA.
@@ -299,7 +299,7 @@ export function initAssistant(p) {
     const connue = v => v !== null && v !== undefined;
 
     function surApercu(commande, rep, reponse) {
-        const consigne = phrase(rep.consigne, 600);
+        const consigne = phrase(rep.consigne, 5000);
         if (commande === 'modifier' && consigne) {
             conv.prog = false;
             conv.modif = true;
@@ -454,7 +454,7 @@ export function initAssistant(p) {
         ecrire: texte => demander({ texte }),
         interrompre, quitterVoix, noter, apresEtape,
         enAttente: () => a.occupe,
-        apresFichier: () => { if (a.actif && conv.piece) { a.demande.description = phrase($('conv-input').value, 600); demanderFichier(); } },
+        apresFichier: () => { if (a.actif && conv.piece) { a.demande.description = phrase($('conv-input').value, 5000); demanderFichier(); } },
         echec: () => { if (a.actif) quitterVoix(); },
         oublier: () => { interrompre(); Object.assign(a, { actif: false, vocal: false, demande: {}, passes: {}, historique: [], piece: null, question: '', rates: 0 }); }
     };
