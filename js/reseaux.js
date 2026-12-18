@@ -24,6 +24,14 @@ export function initReseaux({ agent, cle, session, jetonId, simulation, log, toa
     const panneau = $('reseaux-panel');
     panneau.hidden = false;
     const etatSimule = {};
+    // Chaque appel à n8n compte comme une exécution : le statut est gardé quelques minutes dans l'onglet
+    // (sessionStorage) au lieu d'être redemandé à chaque ouverture de la page. Une connexion ou une
+    // déconnexion force une nouvelle lecture.
+    const CLE_CACHE = 'eu-reseaux-statut:' + session.user.email + ':' + (session.compte.email || '') + ':' + cle;
+    const DUREE_CACHE = 5 * 60000;
+    let enVol = null;        // appel en cours, partagé si on redemande entre-temps
+    const lireCache = () => { try { return JSON.parse(sessionStorage.getItem(CLE_CACHE)); } catch { return null; } };
+    const ecrireCache = etat => { try { sessionStorage.setItem(CLE_CACHE, JSON.stringify({ t: Date.now(), etat })); } catch { /* stockage indisponible */ } };
 
     async function appeler(action, reseau) {
         if (simulation) {
@@ -74,9 +82,15 @@ export function initReseaux({ agent, cle, session, jetonId, simulation, log, toa
         if (onChange) onChange();
     }
 
-    async function rafraichir() {
+    /** age max (ms) d'un statut gardé en mémoire ; 0 = toujours redemander à n8n. */
+    async function rafraichir(ageMax = DUREE_CACHE) {
+        const c = simulation ? null : lireCache();
+        if (c && c.etat && Date.now() - c.t < ageMax) { afficher(c.etat); return; }
         try {
-            afficher(await appeler('reseaux_statut'));
+            if (!enVol) enVol = appeler('reseaux_statut').finally(() => { enVol = null; });
+            const etat = await enVol;
+            if (!simulation) ecrireCache(etat);
+            afficher(etat);
         } catch (e) {
             afficher(null);
             log('Statut des réseaux indisponible : ' + e.message + '.', 'err');
@@ -99,7 +113,7 @@ export function initReseaux({ agent, cle, session, jetonId, simulation, log, toa
             log('Connexion de ' + RESEAUX[rs].nom + ' impossible : ' + e.message + '.', 'err');
             toast('La connexion à ' + RESEAUX[rs].nom + ' n\'a pas pu démarrer.', 'err');
         }
-        rafraichir();
+        rafraichir(0);
     }
 
     async function deconnecter(rs, bouton) {
@@ -112,7 +126,7 @@ export function initReseaux({ agent, cle, session, jetonId, simulation, log, toa
         } catch (e) {
             log('Déconnexion de ' + RESEAUX[rs].nom + ' impossible : ' + e.message + '.', 'err');
         }
-        rafraichir();
+        rafraichir(0);
     }
 
     // Retour de la page de connexion : agent.html?agent=reseaux&reseau=facebook&reseaux=ok | erreur
@@ -128,7 +142,7 @@ export function initReseaux({ agent, cle, session, jetonId, simulation, log, toa
         history.replaceState(null, '', location.pathname + '?' + params.toString());
     }
     $('reseaux-liste').innerHTML = '<li class="muted">Vérification des comptes…</li>';
-    rafraichir();
+    rafraichir(retour || erreur ? 0 : DUREE_CACHE);     // retour de Facebook / Instagram : statut neuf
 
     return {
         /** Réseaux proposés à l'agence (clés). */

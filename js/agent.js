@@ -366,10 +366,26 @@ function traiterReponse(rep, texte) {
    la même demande, sans reposer les questions. Après un rechargement de la page, la mémoire est perdue. */
 const derniersEnvois = new Map();
 const DEMANDE_BLOQUEE = 10 * 60000;      // « En attente » depuis plus de 10 min : l'agent a sans doute échoué sans prévenir
+let essaiEnCours = 1;                    // 2 = la demande envoyée est déjà une relance
+const dejaRelancee = cle => (derniersEnvois.get(cle) || {}).essais >= 2;
+/** Après un échec : on invite d'abord à relancer ; si la relance échoue aussi, on oriente vers EuphorIA. */
+const conseilApresEchec = cle => !derniersEnvois.has(cle) ? ' Réessayez dans un instant.'
+    : dejaRelancee(cle) ? '\n\nLe problème persiste malgré la relance : contactez l\'équipe EuphorIA, nous regardons ça au plus vite.'
+    : '\n\n👉 Cliquez sur « 🔁 Relancer l\'envoi » : votre demande repart telle quelle, sans refaire les étapes. Cela suffit le plus souvent.';
 const choixApresEchec = cle => [
-    ...(derniersEnvois.has(cle) ? [{ label: '🔁 Relancer l\'envoi', action: () => relancerEnvoi(cle) }] : []),
+    ...(!derniersEnvois.has(cle) ? []
+        : dejaRelancee(cle) ? [{ label: '✉️ Contacter EuphorIA', action: () => contacterEuphoria(cle) }]
+        : [{ label: '🔁 Relancer l\'envoi', action: () => relancerEnvoi(cle) }]),
     { label: '↺ Recommencer', valeur: 'Recommencer' }
 ];
+/** Page « Demandes » avec un signalement de problème pré-rempli. */
+function contacterEuphoria(cle) {
+    const e = derniersEnvois.get(cle) || {}, h = historique.find(x => x.cle === cle) || {};
+    const message = 'Bonjour,\n\nMa demande « ' + (e.titre || h.titre || 'publication') + ' » a échoué deux fois, même après l\'avoir relancée.'
+        + (h.message ? '\nMessage affiché : ' + String(h.message).split('\n')[0] : '')
+        + '\nDate : ' + new Date().toLocaleString('fr-BE') + '\n\nMerci de regarder ce qui bloque.';
+    location.href = 'demandes.html?' + new URLSearchParams({ type: 'probleme', sujet: 'Échec de l\'agent : ' + (e.titre || h.titre || 'publication'), message });
+}
 async function relancerEnvoi(cle) {
     const e = derniersEnvois.get(cle);
     if (!e || conv.occupe || bloque()) return;
@@ -384,6 +400,7 @@ async function relancerEnvoi(cle) {
         effacerHistorique([cle]).catch(err => log('Ancienne demande non supprimée : ' + err.message + '.', 'err'));
     }
     derniersEnvois.delete(cle);
+    essaiEnCours = (e.essais || 1) + 1;
     Object.assign(conv, { session: nouvelleSession(), parcours: e.parcours, type: e.type, titre: e.titre, etat: e.etat, donnees: { ...e.donnees } });
     if (e.fichier) remettrePiece(e.fichier);
     $('chat-sub').textContent = e.titre || 'Votre agent IA';
@@ -435,10 +452,10 @@ function demandeRecue(rep, texte) {
 async function envoyer(texte, affiche) {
     texte = String(texte || '').trim();
     if (conv.occupe || bloque()) return;
-    // Montage vidéo : un lien Google Drive peut remplacer le fichier joint.
-    const lienVideo = ['video_lien', 'avis_video'].includes(conv.etat) && /https?:\/\/drive\.google\.com\/\S+/i.test(texte);
+    // Vidéo avis : un lien Google Drive peut remplacer le fichier joint (pas pour le mode vidéo : fichier uniquement).
+    const lienVideo = conv.etat === 'avis_video' && /https?:\/\/drive\.google\.com\/\S+/i.test(texte);
     if (conv.fichierAttendu && !conv.piece && !lienVideo && !['Recommencer'].includes(texte)) {
-        bulle('agent', ['video_lien', 'avis_video'].includes(conv.etat)
+        bulle('agent', conv.etat === 'avis_video'
             ? 'Ajoutez votre vidéo avec le bouton 📎, ou collez son lien Google Drive.'
             : conv.fichierAttendu === 'video' ? 'Ajoutez d\'abord votre vidéo avec le bouton 📎.'
             : conv.fichierAttendu === 'images' ? 'Ajoutez d\'abord les photos du bien (' + PHOTOS_MIN + ' minimum) avec le bouton 📎.' : 'Ajoutez d\'abord une photo du bien avec le bouton 📎.');
@@ -523,7 +540,8 @@ async function envoyer(texte, affiche) {
             attente.classList.add('typing');
             attente.innerHTML = '<i></i><i></i><i></i>';
         }
-        if (conv.etat !== 'validation') derniersEnvois.set(conv.session, { parcours: conv.parcours, type: conv.type, titre: conv.titre, etat: conv.etat, texte, donnees: { ...conv.donnees }, fichier: envoi });
+        if (conv.etat !== 'validation') derniersEnvois.set(conv.session, { parcours: conv.parcours, type: conv.type, titre: conv.titre, etat: conv.etat, texte, donnees: { ...conv.donnees }, fichier: envoi, essais: essaiEnCours });
+        essaiEnCours = 1;
         const rep = await interrogerN8n(texte, envoi);
         attente.remove();
         if (texte === 'Modifier') { delete conv.donnees.consigne; delete conv.donnees.apercuActuel; }
@@ -543,7 +561,7 @@ async function envoyer(texte, affiche) {
             saisie(true);
             return;
         }
-        bulle('agent', e.code === 'acces-refuse' ? '🔒 Accès refusé par le serveur (' + e.message.replace(/^accès refusé : /, '') + '). Déconnectez-vous puis reconnectez-vous ; si cela continue, contactez EuphorIA.' : /vidéo|Google Drive/.test(e.message) ? 'Désolé, la vidéo n\'a pas pu être envoyée (' + e.message + '). Réessayez dans un instant.' : 'Désolé, l\'agent ne répond pas pour le moment. Réessayez dans un instant.', 'err');
+        bulle('agent', e.code === 'acces-refuse' ? '🔒 Accès refusé par le serveur (' + e.message.replace(/^accès refusé : /, '') + '). Déconnectez-vous puis reconnectez-vous ; si cela continue, contactez EuphorIA.' : /vidéo|Google Drive/.test(e.message) ? 'Désolé, la vidéo n\'a pas pu être envoyée (' + e.message + '). Réessayez dans un instant.' : 'Désolé, l\'agent ne répond pas pour le moment.' + (conv.etat !== 'validation' ? conseilApresEchec(conv.session) : ' Réessayez dans un instant.'), 'err');
         log('Erreur : ' + e.message + '.', 'err');
         statut('Échec', 'err');
         afficherChoix(conv.etat !== 'validation' ? choixApresEchec(conv.session) : ['Recommencer']);
@@ -1088,7 +1106,7 @@ async function demanderProgrammation() {
     conv.modif = false;
     bulle('moi', '🕒 Programmer');
     if (!reseaux) return demanderDate();
-    await reseaux.rafraichir();
+    await reseaux.rafraichir(60000);       // statut de moins d'une minute (évite une exécution n8n de plus)
     const connectes = reseauxConnectes();
     if (!connectes.length) {
         bulle('agent', 'Je ne peux pas programmer : aucun réseau n\'est connecté. Connectez au moins un compte dans « Comptes connectés ».', 'err');
@@ -1339,7 +1357,7 @@ function majValidation() {
 /** Renvoie true si la publication peut partir ; sinon explique pourquoi et montre le bloc. */
 async function verifierAvantPublication() {
     if (!reseaux) return true;
-    await reseaux.rafraichir();            // statut frais, demandé à n8n (met aussi les cases à jour)
+    await reseaux.rafraichir(60000);       // statut de moins d'une minute, sinon redemandé à n8n (met aussi les cases à jour)
     const choisis = cibles ? [...cibles] : [];
     if (choisis.length) {
         conv.donnees = { ...conv.donnees, reseaux: choisis, diffusion: diffusion() };
@@ -1568,7 +1586,7 @@ function recevoirHistorique(liste) {
         if (attenduesDansChat.delete(h.cle) && discussionLibre()) {
             log('Historique : « ' + titre + ' » → ' + etiquette(h) + ' (affiché dans la discussion).', h.statut === 'erreur' ? 'err' : 'ok');
             if (h.statut === 'brouillon') { chargerBrouillon(h, '✨ Votre publication est prête ! Vérifiez l\'aperçu, puis choisissez quoi en faire.'); continue; }
-            bulle('agent', h.statut === 'erreur' ? '⚠️ ' + titre + ' : ' + (h.message || 'la création a échoué.').split('\n')[0]
+            bulle('agent', h.statut === 'erreur' ? '⚠️ ' + titre + ' : ' + (h.message || 'la création a échoué.').split('\n')[0] + conseilApresEchec(h.cle)
                 : h.statut === 'publie' ? '✅ ' + titre + ' est publiée.'
                 : h.statut === 'programme' ? '🗓 ' + titre + ' est programmée' + (h.programme ? ' pour le ' + dateLisible(h.programme) : '') + '.'
                 : etiquette(h) + ' : ' + titre + '.', h.statut === 'erreur' ? 'err' : '');
@@ -1656,7 +1674,9 @@ function ouvrirPublication(h) {
     const recent = Date.now() - new Date(h.maj || h.cree).getTime() < 2 * 864e5;
     $('pub-reprendre').hidden = h.statut !== 'brouillon';
     const bloquee = h.statut === 'attente' && !h.enCours && Date.now() - new Date(h.maj || h.cree).getTime() > DEMANDE_BLOQUEE;
-    $('pub-relancer').hidden = !(derniersEnvois.has(h.cle) && (h.statut === 'erreur' || bloquee));
+    const echec = derniersEnvois.has(h.cle) && (h.statut === 'erreur' || bloquee);
+    $('pub-relancer').hidden = !echec || dejaRelancee(h.cle);
+    $('pub-contacter').hidden = !echec || !dejaRelancee(h.cle);
     $('pub-reprendre').disabled = !recent;
     $('pub-reprendre').title = recent ? '' : 'Plus de 2 jours : l\'agent n\'attend plus ce brouillon.';
     $('dlg-publication').showModal();
@@ -1771,9 +1791,23 @@ async function simulerEvenements(action, { lieu, evenements, cle: cleEvt }) {
     if (action === 'retirer') { st.evenements = st.evenements.filter(e => e.cle !== cleEvt); ecrireSimuEvt(st); return { ok: true }; }
     return { ok: false };
 }
-async function chargerEvenementsLocaux() {
+/* Les événements locaux changent rarement : la liste est gardée 10 min dans l'onglet (une exécution n8n de moins
+   à chaque ouverture de la page). Ajouter ou retirer un événement vide cette mémoire. */
+const cleCacheEvt = () => 'eu-evenements:' + session.user.email + ':' + (session.compte.email || '');
+const oublierCacheEvt = () => { try { sessionStorage.removeItem(cleCacheEvt()); } catch { /* stockage indisponible */ } };
+async function listeEvenements(neuve) {
+    if (SIMU_EVT()) return appelEvenements('lister');
     try {
-        const rep = await appelEvenements('lister');
+        const c = !neuve && JSON.parse(sessionStorage.getItem(cleCacheEvt()));
+        if (c && c.rep && Date.now() - c.t < 10 * 60000) return c.rep;
+    } catch { /* mémoire illisible : on redemande */ }
+    const rep = await appelEvenements('lister');
+    try { sessionStorage.setItem(cleCacheEvt(), JSON.stringify({ t: Date.now(), rep })); } catch { /* stockage plein */ }
+    return rep;
+}
+async function chargerEvenementsLocaux(neuve = false) {
+    try {
+        const rep = await listeEvenements(neuve);
         evenementsLocaux = (rep.evenements || []).filter(e => e && e.nom && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ''))
             .map(e => ({ ...e, cle: 'local-' + String(e.cle || e.nom).toLowerCase().replace(/[^a-z0-9]+/g, '-'), cleServeur: e.cle, local: true, icone: e.icone || '📍' }));
         if (rep.lieu) $('evt-lieu').value = rep.lieu;
@@ -1849,6 +1883,7 @@ async function retirerEvenementLocal(e) {
     if (!confirm('Retirer « ' + e.nom + ' » de vos événements ?')) return;
     try {
         await appelEvenements('retirer', { cle: e.cleServeur || e.cle });
+        oublierCacheEvt();
         evenementsLocaux = evenementsLocaux.filter(x => x.cle !== e.cle);
         construireEvenements();
         toast('« ' + e.nom + ' » retiré.');
@@ -1921,7 +1956,7 @@ async function ajouterEvenementsLocaux() {
         $('dlg-evenements').close();
         toast(choisis.length + ' événement' + (choisis.length > 1 ? 's' : '') + ' local' + (choisis.length > 1 ? 'aux ajoutés' : ' ajouté') + '.');
         log('Événements locaux ajoutés : ' + choisis.map(e => e.nom).join(', ') + '.', 'ok');
-        await chargerEvenementsLocaux();
+        await chargerEvenementsLocaux(true);
     } catch (e) {
         $('evt-etat').textContent = '⚠️ Ajout impossible (' + e.message + ').';
         $('evt-ajouter').disabled = false;
@@ -2256,6 +2291,8 @@ async function init() {
         });
         $('btn-test').hidden = true;
         $('journal').innerHTML = '<li class="muted">Les échanges avec l\'agent s\'afficheront ici.</li>';
+        // Le journal technique ne sert qu'à EuphorIA : visible pour l'admin (y compris en vue d'une agence), caché pour les agences.
+        $('journal-panel').hidden = !(session.compte.role === 'admin' || session.vue);
         $('actions-panel').hidden = false;
         construireActions();
         $('evt-tous').addEventListener('click', () => { tousLesEvenements = !tousLesEvenements; construireEvenements(); });
@@ -2302,6 +2339,7 @@ async function init() {
         });
         $('pub-reprendre').addEventListener('click', reprendreBrouillon);
         $('pub-relancer').addEventListener('click', () => publicationOuverte && relancerEnvoi(publicationOuverte.cle));
+        $('pub-contacter').addEventListener('click', () => publicationOuverte && contacterEuphoria(publicationOuverte.cle));
         $('dlg-confirmer').addEventListener('close', () => {
             const ok = $('dlg-confirmer').returnValue === 'ok', action = ok ? apresConfirmation : siAnnulation;
             apresConfirmation = siAnnulation = null;
