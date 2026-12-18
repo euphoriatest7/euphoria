@@ -176,7 +176,7 @@ export const ETAPES_FINALES = ['presentation_photos', 'photos_photo', 'evenement
 const avec = (rep, donnees) => ({ rep: { ...rep, donnees } });
 /** Réponse libre non reconnue : on la garde comme précision pour l'IA et on repose la question. */
 function precisionPuisQuestion(etat, d, texte) {
-    const precisions = [d.precisions, texte].filter(Boolean).join(' — ').slice(0, 1000);
+    const precisions = [d.precisions, texte].filter(Boolean).join(' — ').slice(0, 5000);
     const q = question(etat, { ...d, precisions });
     return avec({ ...q, messages: ['📝 Noté : « ' + texte + ' » sera transmis à l\'IA.', 'Et pour cette question, que choisissez-vous ?'] }, { precisions });
 }
@@ -201,7 +201,7 @@ export function questionLocale(conv, texte) {
         }
         case 'presentation_precisions': {
             const rien = /^(non( merci)?|rien|c'?est (bon|parfait)|aucune?|ok|parfait)\b/.test(sansAccents(texte));
-            const precisions = rien ? d.precisions || '' : [d.precisions, texte].filter(Boolean).join(' — ').slice(0, 1000);
+            const precisions = rien ? d.precisions || '' : [d.precisions, texte].filter(Boolean).join(' — ').slice(0, 5000);
             // Dernière question : les photos du bien et sa description partent ensuite à n8n en une seule demande.
             return avec(question('presentation_photos', { ...d, precisions }), { precisions });
         }
