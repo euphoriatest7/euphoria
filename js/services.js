@@ -509,6 +509,25 @@ export async function lireCoordonnees(email) {
     const d = await S.getDoc(S.doc(db, 'comptes', email, 'reglages', 'coordonnees'));
     return d.exists() ? d.data() : null;
 }
+/* ---------- Taux horaire brut de l'utilisateur (valeur du temps gagné dans les statistiques) ----------
+   Rangé dans comptes/{email}/reglages/stats : chaque utilisateur a le sien. null = taux par défaut. */
+export async function lireTauxHoraire() {
+    const email = await emailConnecte();
+    if (APERCU) return lireLS('euphoria-taux-horaire', null);
+    const { db, S } = await outilsFirebase();
+    const d = await S.getDoc(S.doc(db, 'comptes', email, 'reglages', 'stats'));
+    const t = d.exists() ? Number(d.data().tauxHoraire) : NaN;
+    return t > 0 ? t : null;
+}
+export async function enregistrerTauxHoraire(taux) {
+    refuserSiLecture();
+    const t = taux === null ? null : Math.round(Number(taux) * 100) / 100;
+    if (APERCU) { ecrireLS('euphoria-taux-horaire', t); return t; }
+    const { db, S } = await outilsFirebase();
+    await S.setDoc(S.doc(db, 'comptes', await emailConnecte(), 'reglages', 'stats'), { tauxHoraire: t, maj: maintenant() });
+    return t;
+}
+
 export async function enregistrerCoordonnees(infos) {
     refuserSiLecture();
     const email = await emailDonnees(), moi = await emailConnecte();

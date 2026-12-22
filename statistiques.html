@@ -44,6 +44,23 @@
 
         <section class="stats-kpis" id="stats-kpis" aria-live="polite"></section>
 
+        <section class="card panel stats-taux" id="stats-taux">
+            <div class="panel-head">
+                <h2>💶 Valeur de votre temps gagné</h2>
+                <span class="muted" id="taux-actuel"></span>
+            </div>
+            <p class="hint" id="taux-explication"></p>
+            <form class="taux-form" id="form-taux" novalidate>
+                <label for="taux-horaire">Votre taux horaire brut</label>
+                <div class="taux-ligne">
+                    <input id="taux-horaire" type="number" min="1" max="500" step="0.01" inputmode="decimal" placeholder="13,73"/>
+                    <span>€ brut / heure</span>
+                    <button class="btn-small" type="submit" id="taux-ok">Enregistrer</button>
+                    <button class="btn-lien" type="button" id="taux-defaut" hidden>Revenir au salaire minimum</button>
+                </div>
+            </form>
+        </section>
+
         <section class="card panel">
             <div class="panel-head">
                 <h2>Activité jour par jour</h2>

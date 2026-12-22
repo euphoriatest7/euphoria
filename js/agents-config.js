@@ -413,3 +413,9 @@ export const AGENTS = {
         simulation: ['ligne de journal fictive'], resultatSimulation: '…'
     } */
 };
+
+/* Valeur du temps gagné (statistiques) : taux horaire brut par défaut = salaire minimum d'un employé d'agence
+   immobilière en Belgique (commission paritaire 323, classe 1, 0 an d'ancienneté) : 2 260,15 € brut / mois au 01/01/2026,
+   pour un temps plein de 38 h / semaine (38 × 52 / 12 = 164,67 h / mois) → 13,73 € brut / heure.
+   À mettre à jour à chaque indexation du barème. L'agence peut remplacer ce taux par le sien. */
+export const TAUX_HORAIRE = { defaut: 13.73, mensuel: 2260.15, source: 'CP 323, classe 1, au 01/01/2026' };
