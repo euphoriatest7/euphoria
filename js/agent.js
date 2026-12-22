@@ -390,25 +390,92 @@ function traiterReponse(rep, texte) {
 /* ---------- Relancer l'envoi ----------
    Chaque demande complète envoyée à n8n est gardée en mémoire (avec ses photos / sa vidéo) le temps de la visite.
    Si l'agent échoue (serveur injoignable, crédit IA épuisé, erreur…), « Relancer l'envoi » renvoie exactement
-   la même demande, sans reposer les questions. Après un rechargement de la page, la mémoire est perdue. */
+   la même demande, sans reposer les questions. La demande est aussi gardée 2 jours dans ce navigateur (IndexedDB) :
+   on peut la relancer après avoir fermé la page, et dès qu'elle est « En attente » (si elle plante ou traîne). */
 const derniersEnvois = new Map();
+const ENVOIS_DUREE = 2 * 864e5;
+const RELANCEES = 'euphoria-relancees';          // anciennes demandes remplacées par une relance (au cas où elles aboutiraient quand même)
+let baseEnvois = null;
+function ouvrirEnvois() {
+    if (!baseEnvois) baseEnvois = new Promise((ok, ko) => {
+        if (!window.indexedDB) return ko(new Error('IndexedDB indisponible'));
+        const r = indexedDB.open('euphoria-envois', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('envois');
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => ko(r.error);
+    });
+    return baseEnvois;
+}
+async function magasinEnvois(mode, action) {
+    const db = await ouvrirEnvois();
+    return new Promise((ok, ko) => {
+        const t = db.transaction('envois', mode);
+        const r = action(t.objectStore('envois'));
+        t.oncomplete = () => ok(r && r.result);
+        t.onerror = t.onabort = () => ko(t.error);
+    });
+}
+const cleEnvoi = cle => String(session.user.email || '').toLowerCase() + '|' + cle;
+function garderEnvoi(cle, e) {
+    derniersEnvois.set(cle, e);
+    if (session.vue) return;
+    magasinEnvois('readwrite', st => st.put({ ...e, cle, t: Date.now() }, cleEnvoi(cle)))
+        .catch(err => log('Demande non gardée pour une relance après fermeture : ' + (err && err.message) + '.'));
+}
+function oublierEnvoi(cle) {
+    derniersEnvois.delete(cle);
+    magasinEnvois('readwrite', st => st.delete(cleEnvoi(cle))).catch(() => { /* rien */ });
+}
+/** Au chargement : demandes gardées dans ce navigateur, encore en attente ou en erreur. */
+async function chargerEnvois() {
+    if (session.vue) return;
+    try {
+        const prefixe = cleEnvoi('');
+        const tous = await magasinEnvois('readonly', st => st.getAll(IDBKeyRange.bound(prefixe, prefixe + '\uffff')));
+        for (const e of tous || []) {
+            const h = historique.find(x => x.cle === e.cle);
+            if (Date.now() - e.t > ENVOIS_DUREE || !h || !['attente', 'erreur'].includes(h.statut)) oublierEnvoi(e.cle);
+            else if (!derniersEnvois.has(e.cle)) { const { t, cle, ...envoi } = e; derniersEnvois.set(cle, envoi); }
+        }
+    } catch (err) { log('Demandes gardées illisibles : ' + (err && err.message) + '.'); }
+}
+const lireRelancees = () => { try { return JSON.parse(localStorage.getItem(RELANCEES)) || {}; } catch { return {}; } };
+function noterRelancee(cle, h) {
+    const l = lireRelancees();
+    Object.keys(l).forEach(k => { if (Date.now() - l[k].t > ENVOIS_DUREE) delete l[k]; });
+    l[cle] = { t: Date.now(), titre: h.titre || '', parcours: h.parcours || '', type: h.type || '', cree: h.cree || '', demande: h.demande || '', donnees: h.donnees || {} };
+    try { localStorage.setItem(RELANCEES, JSON.stringify(l)); } catch { /* rien */ }
+}
+/** Une demande remplacée par une relance a finalement abouti : n8n n'écrit que le résultat, on remet le titre. */
+function completerRelancee(h) {
+    const l = lireRelancees(), r = l[h.cle];
+    if (!r || h.titre) return false;
+    delete l[h.cle];
+    try { localStorage.setItem(RELANCEES, JSON.stringify(l)); } catch { /* rien */ }
+    const { t, ...meta } = r;
+    sauverHistorique({ ...meta, ...h, cree: meta.cree || h.maj });
+    if (h.statut === 'brouillon') toast('📝 La première demande « ' + (meta.titre || 'publication') + ' » a finalement abouti : vous avez une version de plus dans « Brouillons ».', 'ok');
+    return true;
+}
+const depuisLisible = iso => { const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 60 ? m + ' min' : Math.round(m / 60) + ' h'; };
 const DEMANDE_BLOQUEE = 10 * 60000;      // « En attente » depuis plus de 10 min : l'agent a sans doute échoué sans prévenir
 let essaiEnCours = 1;                    // 2 = la demande envoyée est déjà une relance
 const dejaRelancee = cle => (derniersEnvois.get(cle) || {}).essais >= 2;
 /** Après un échec : on invite d'abord à relancer ; si la relance échoue aussi, on oriente vers EuphorIA. */
 const conseilApresEchec = cle => !derniersEnvois.has(cle) ? ' Réessayez dans un instant.'
     : dejaRelancee(cle) ? '\n\nLe problème persiste malgré la relance : contactez l\'équipe EuphorIA, nous regardons ça au plus vite.'
-    : '\n\n👉 Cliquez sur « 🔁 Relancer l\'envoi » : votre demande repart telle quelle, sans refaire les étapes. Cela suffit le plus souvent.';
+    : '\n\n👉 Cliquez sur « 🔁 Relancer la demande » : votre demande repart telle quelle, sans refaire les étapes. Cela suffit le plus souvent.';
 const choixApresEchec = cle => [
     ...(!derniersEnvois.has(cle) ? []
         : dejaRelancee(cle) ? [{ label: '✉️ Contacter EuphorIA', action: () => contacterEuphoria(cle) }]
-        : [{ label: '🔁 Relancer l\'envoi', action: () => relancerEnvoi(cle) }]),
+        : [{ label: '🔁 Relancer la demande', action: () => relancerEnvoi(cle) }]),
     { label: '↺ Recommencer', valeur: 'Recommencer' }
 ];
 /** Page « Demandes » avec un signalement de problème pré-rempli. */
 function contacterEuphoria(cle) {
     const e = derniersEnvois.get(cle) || {}, h = historique.find(x => x.cle === cle) || {};
-    const message = 'Bonjour,\n\nMa demande « ' + (e.titre || h.titre || 'publication') + ' » a échoué deux fois, même après l\'avoir relancée.'
+    const message = 'Bonjour,\n\nMa demande « ' + (e.titre || h.titre || 'publication') + ' » '
+        + (h.statut === 'attente' ? 'est en attente depuis ' + depuisLisible(h.maj || h.cree) + ' sans résultat' + (dejaRelancee(cle) ? ', même après l\'avoir relancée.' : '.') : 'a échoué deux fois, même après l\'avoir relancée.')
         + (h.message ? '\nMessage affiché : ' + String(h.message).split('\n')[0] : '')
         + '\nDate : ' + new Date().toLocaleString('fr-BE') + '\n\nMerci de regarder ce qui bloque.';
     location.href = 'demandes.html?' + new URLSearchParams({ type: 'probleme', sujet: 'Échec de l\'agent : ' + (e.titre || h.titre || 'publication'), message });
@@ -416,17 +483,24 @@ function contacterEuphoria(cle) {
 async function relancerEnvoi(cle) {
     const e = derniersEnvois.get(cle);
     if (!e || conv.occupe || bloque()) return;
+    const enCours = historique.find(h => h.cle === cle && h.statut === 'attente');
+    if (enCours && !confirm('Cette demande est en cours depuis ' + depuisLisible(enCours.maj || enCours.cree) + '.\n\n'
+        + 'La relancer ? Elle repart telle quelle (photos comprises), sans refaire les étapes.'
+        + (Date.now() - new Date(enCours.maj || enCours.cree).getTime() < 3 * 60000 ? '\n\nAttention : une création prend souvent quelques minutes, elle est peut-être encore en préparation.' : '')
+        + '\n\nSi la première tentative aboutit quand même, vous aurez une version de plus dans « Brouillons ».'
+        + (conv.etat ? '\n\nLa conversation en cours sera abandonnée.' : ''))) return;
     if ($('dlg-publication').open) $('dlg-publication').close();
     if (assistant) assistant.oublier();
     if (conv.etat || conv.session) quitterParcours();
     // Nouvelle session : l'ancienne ligne (échec ou attente bloquée) est retirée de l'historique.
     const ancien = historique.find(h => h.cle === cle);
     if (ancien && ['erreur', 'attente'].includes(ancien.statut)) {
+        if (ancien.statut === 'attente') noterRelancee(cle, ancien);
         historique = historique.filter(h => h.cle !== cle);
         afficherHistorique();
         effacerHistorique([cle]).catch(err => log('Ancienne demande non supprimée : ' + err.message + '.', 'err'));
     }
-    derniersEnvois.delete(cle);
+    oublierEnvoi(cle);
     essaiEnCours = (e.essais || 1) + 1;
     Object.assign(conv, { session: nouvelleSession(), parcours: e.parcours, type: e.type, titre: e.titre, etat: e.etat, donnees: { ...e.donnees } });
     if (e.fichier) remettrePiece(e.fichier);
@@ -441,6 +515,7 @@ const DECISIONS = { Valider: 'publication', Programmer: 'programmation', Modifie
 /** Demandes envoyées depuis cette discussion : leur résultat y sera réaffiché dès qu'il arrive (si l'agence n'a pas commencé autre chose). */
 const attenduesDansChat = new Set();
 function demandeRecue(rep, texte) {
+    const cleDemande = conv.session;
     const decision = DECISIONS[texte] && conv.etat === 'validation' ? DECISIONS[texte] : null;
     const h = historique.find(x => x.cle === conv.session);
     if (decision !== 'rejet') attenduesDansChat.add(conv.session);
@@ -472,7 +547,10 @@ function demandeRecue(rep, texte) {
     const message = bulle.dernier;
     quitterParcours();
     statut('Demande envoyée', 'ok');
-    afficherChoix([{ label: '➕ Nouvelle publication', valeur: 'Recommencer' }]);
+    afficherChoix([
+        ...(!decision && derniersEnvois.has(cleDemande) && !dejaRelancee(cleDemande) ? [{ label: '🔁 Relancer la demande', action: () => relancerEnvoi(cleDemande) }] : []),
+        { label: '➕ Nouvelle publication', valeur: 'Recommencer' }
+    ]);
     return message;
 }
 
@@ -580,7 +658,7 @@ async function envoyer(texte, affiche) {
             attente.classList.add('typing');
             attente.innerHTML = '<i></i><i></i><i></i>';
         }
-        if (conv.etat !== 'validation') derniersEnvois.set(conv.session, { parcours: conv.parcours, type: conv.type, titre: conv.titre, etat: conv.etat, texte, donnees: { ...conv.donnees }, fichier: envoi, essais: essaiEnCours });
+        if (conv.etat !== 'validation') garderEnvoi(conv.session, { parcours: conv.parcours, type: conv.type, titre: conv.titre, etat: conv.etat, texte, donnees: { ...conv.donnees }, fichier: envoi, essais: essaiEnCours });
         essaiEnCours = 1;
         const rep = await interrogerN8n(texte, envoi);
         attente.remove();
@@ -604,7 +682,7 @@ async function envoyer(texte, affiche) {
         bulle('agent', e.code === 'acces-refuse' ? '🔒 Accès refusé par le serveur (' + e.message.replace(/^accès refusé : /, '') + '). Déconnectez-vous puis reconnectez-vous ; si cela continue, contactez EuphorIA.' : /vidéo|Google Drive/.test(e.message) ? 'Désolé, la vidéo n\'a pas pu être envoyée (' + e.message + '). Réessayez dans un instant.' : 'Désolé, l\'agent ne répond pas pour le moment.' + (conv.etat !== 'validation' ? conseilApresEchec(conv.session) : ' Réessayez dans un instant.'), 'err');
         log('Erreur : ' + e.message + '.', 'err');
         statut('Échec', 'err');
-        afficherChoix(conv.etat !== 'validation' ? choixApresEchec(conv.session) : ['Recommencer']);
+        afficherChoix(conv.etat !== 'validation' ? choixApresEchec(conv.session) : apercuCourant ? ACTIONS_APERCU : ['Recommencer']);
     }
     conv.occupe = false;
     if (assistant) {
@@ -1611,6 +1689,7 @@ async function chargerHistorique() {
     try {
         historique = (await listerHistorique()).filter(p => p && p.cle);
         await purgerHistorique();
+        await Promise.race([chargerEnvois(), wait(2000)]);   // stockage du navigateur lent ou bloqué : l'historique s'affiche quand même
     } catch (e) {
         log('Historique indisponible : ' + e.message + '.', 'err');
     }
@@ -1624,6 +1703,8 @@ function recevoirHistorique(liste) {
     const avant = new Map(historique.map(h => [h.cle, h]));
     historique = liste.filter(p => p && p.cle);
     for (const h of historique) {
+        if (!h.titre && completerRelancee(h)) continue;
+        if (derniersEnvois.has(h.cle) && !['attente', 'erreur'].includes(h.statut)) oublierEnvoi(h.cle);
         const a = avant.get(h.cle);
         if (!a || a.statut === h.statut || a.statut !== 'attente') continue;
         const titre = h.titre || 'Votre publication';
@@ -1718,10 +1799,19 @@ function ouvrirPublication(h) {
     // Un brouillon peut être repris tant que l'agent l'attend (2 jours maximum côté n8n).
     const recent = Date.now() - new Date(h.maj || h.cree).getTime() < 2 * 864e5;
     $('pub-reprendre').hidden = h.statut !== 'brouillon';
-    const bloquee = h.statut === 'attente' && !h.enCours && Date.now() - new Date(h.maj || h.cree).getTime() > DEMANDE_BLOQUEE;
-    const echec = derniersEnvois.has(h.cle) && (h.statut === 'erreur' || bloquee);
-    $('pub-relancer').hidden = !echec || dejaRelancee(h.cle);
-    $('pub-contacter').hidden = !echec || !dejaRelancee(h.cle);
+    // Relancer : possible dès qu'une création est « En attente » (si elle plante ou traîne), ou après une erreur.
+    const longue = h.statut === 'attente' && Date.now() - new Date(h.maj || h.cree).getTime() > DEMANDE_BLOQUEE;
+    const garde = derniersEnvois.has(h.cle);
+    const relancable = garde && (h.statut === 'erreur' || (h.statut === 'attente' && !h.enCours));
+    $('pub-relancer').hidden = !relancable || dejaRelancee(h.cle);
+    $('pub-relancer').title = h.statut === 'attente' ? 'Renvoyer la même demande (photos comprises) si elle a planté ou prend trop de temps' : 'Renvoyer la même demande, sans refaire les étapes';
+    // Contacter : après une relance qui échoue aussi, ou une décision (publier, programmer, modifier) bloquée depuis plus de 10 min.
+    $('pub-contacter').hidden = !((relancable && dejaRelancee(h.cle) && (h.statut === 'erreur' || longue)) || (h.enCours && longue));
+    if (h.statut === 'attente' && !a.texte) {
+        const aide = !$('pub-relancer').hidden ? '\n\n🔁 Si elle a planté ou prend trop de temps, vous pouvez la relancer : elle repart telle quelle.'
+            : !h.enCours && !garde ? '\n\nElle a été envoyée depuis un autre navigateur ou il y a plus de 2 jours : pour la relancer, recommencez-la depuis les boutons.' : '';
+        if (aide) $('pub-texte').append(aide);
+    }
     $('pub-reprendre').disabled = !recent;
     $('pub-reprendre').title = recent ? '' : 'Plus de 2 jours : l\'agent n\'attend plus ce brouillon.';
     $('dlg-publication').showModal();
