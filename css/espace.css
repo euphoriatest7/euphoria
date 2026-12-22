@@ -249,6 +249,13 @@ a.btn-small, a.btn-lien, a.link-danger { text-decoration: none; }   /* un lien e
     white-space: pre-line; overflow-wrap: anywhere;
 }
 .bulle.agent { align-self: flex-start; background: rgba(30, 58, 138, .55); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
+/* Fenêtre de détail : conversation qui a mené à la publication */
+.pub-conv { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(2, 6, 23, .35); }
+.pub-conv[hidden] { display: none; }
+.pub-conv summary { cursor: pointer; padding: 10px 14px; font-weight: 600; }
+.pub-conv summary small { font-weight: 400; margin-left: 6px; }
+.pub-conv-liste { list-style: none; margin: 0; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; }
+.pub-conv-liste .bulle { font-size: 14px; max-width: 88%; }
 .bulle.moi { align-self: flex-end; background: linear-gradient(90deg, #2563eb, #3b82f6); border-bottom-right-radius: 5px; }
 .bulle.err { border-color: rgba(248, 113, 113, .5); color: #fecaca; }
 .bulle.typing { display: inline-flex; gap: 5px; padding: 13px 15px; }
