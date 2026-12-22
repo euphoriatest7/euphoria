@@ -32,7 +32,8 @@ export const TEMPS_GAGNE = {
 
 export const CATALOGUE = [
     { cle: 'email', nom: 'Agent e-mail', icone: '🤖' },
-    { cle: 'reseaux', nom: 'Agent réseaux sociaux', icone: '📣' }
+    { cle: 'reseaux', nom: 'Agent réseaux sociaux', icone: '📣' },
+    { cle: 'rdv', nom: 'Agent rendez-vous', icone: '📅' }
 ];
 
 /** Simulation du sondage : lit le prix dans la description (« 598 000 € », « 598.000 », « 598k »…)
