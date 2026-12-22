@@ -188,6 +188,15 @@ async function afficher() {
         sw.disabled = soi;
         sw.title = soi ? 'Vous ne pouvez pas désactiver votre propre compte' : c.actif === false && !isNaN(dateSuspension(c)) ? 'Accès suspendu depuis le ' + new Date(dateSuspension(c)).toLocaleDateString('fr-BE') : '';
         sw.addEventListener('click', async () => {
+            // Confirmation, comme pour le changement de rôle : un clic de trop coupe l'accès d'une agence
+            const qui = (c.agence ? c.agence + ' (' + c.email + ')' : c.email);
+            const msg = c.actif === false
+                ? 'Réactiver l\'accès de ' + qui + ' ?\nCette personne pourra de nouveau se connecter à son espace client.'
+                    + (membres.length ? '\nSes ' + membres.length + ' utilisateur(s) supplémentaire(s) seront aussi réactivés.' : '')
+                : 'Suspendre l\'accès de ' + qui + ' ?\nCette personne ne pourra plus se connecter à son espace client ni utiliser ses agents.'
+                    + (membres.length ? '\nSes ' + membres.length + ' utilisateur(s) supplémentaire(s) seront aussi suspendus.' : '')
+                    + '\nSes données sont conservées : vous pourrez réactiver l\'accès à tout moment.';
+            if (!confirm(msg)) return;
             sw.disabled = true;
             try {
                 await enregistrerCompte({ ...c, actif: c.actif === false, suspenduLe: c.actif === false ? undefined : new Date().toISOString() });

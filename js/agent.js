@@ -2131,6 +2131,57 @@ function zoomPhoto(src, legende) {
     d.querySelector('p').textContent = legende + ' · cliquez pour fermer';
     d.showModal();
 }
+/* Déplacement des vignettes à la souris ou au doigt (événements « pointer », sans le glisser-déposer
+   du navigateur qui fait clignoter l'image fantôme). La vignette suit le pointeur ; au lâcher, elle prend
+   la place de la vignette visée. Un simple clic (sans bouger) agrandit la photo. */
+let glisse = null;   // { li, de, x, y, actif }
+function initGlisserPhotos(box) {
+    if (box.dataset.glisser) return;
+    box.dataset.glisser = '1';
+    const cibleSous = (x, y, sauf) => {
+        let best = null, dist = Infinity;
+        box.querySelectorAll('.conv-photo').forEach(li => {
+            if (li === sauf) return;
+            const r = li.getBoundingClientRect();
+            const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+            if (d < dist) { dist = d; best = li; }
+        });
+        // Assez près d'une vignette (moins d'une vignette de distance), sinon pas de cible
+        return best && dist < best.getBoundingClientRect().width ? best : null;
+    };
+    const marquer = li => box.querySelectorAll('.conv-photo').forEach(x => x.classList.toggle('cible', x === li));
+    box.addEventListener('pointerdown', e => {
+        const li = e.target.closest('.conv-photo');
+        if (!li || e.target.closest('button') || e.button > 0) return;
+        glisse = { li, de: Number(li.dataset.i), x: e.clientX, y: e.clientY, actif: false };
+        try { li.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+    });
+    box.addEventListener('pointermove', e => {
+        if (!glisse) return;
+        const dx = e.clientX - glisse.x, dy = e.clientY - glisse.y;
+        if (!glisse.actif && Math.hypot(dx, dy) < 6) return;      // petit mouvement = clic
+        glisse.actif = true;
+        glisse.li.classList.add('glisse');
+        glisse.li.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        marquer(cibleSous(e.clientX, e.clientY, glisse.li));
+    });
+    const finir = e => {
+        if (!glisse) return;
+        const g = glisse;
+        glisse = null;
+        g.li.style.transform = '';
+        g.li.classList.remove('glisse');
+        if (!g.actif) {
+            if (e.type === 'pointerup' && e.target.closest('img')) { const im = g.li.querySelector('img'); zoomPhoto(im.src, im.alt); }
+            return;
+        }
+        const cible = e.type === 'pointerup' ? cibleSous(e.clientX, e.clientY, g.li) : null;
+        marquer(null);
+        if (cible) deplacerPhoto(g.de, Number(cible.dataset.i));
+    };
+    box.addEventListener('pointerup', finir);
+    box.addEventListener('pointercancel', finir);
+}
 function afficherPhotos(focus) {
     const box = $('conv-photos');
     const photos = conv.piece && conv.piece.photos;
@@ -2140,11 +2191,10 @@ function afficherPhotos(focus) {
     $('conv-piece-img').hidden = true;
     $('conv-piece-nom').textContent = nomPhotos(photos.length);
     $('conv-piece-nom').title = photos.length > 1 ? 'Glissez une photo ou utilisez ◀ ▶ pour changer l\'ordre ; cliquez pour agrandir' : '';
-    let depart = null;
+    initGlisserPhotos(box);
     photos.forEach((p, i) => {
         const li = document.createElement('li');
         li.className = 'conv-photo' + (i === 0 ? ' couverture' : '');
-        li.draggable = true;
         li.dataset.i = i;
         const legende = i === 0 ? 'Photo 1 (couverture)' : 'Photo ' + (i + 1);
         li.innerHTML = '<img alt=""><span class="conv-photo-num"></span><div class="conv-photo-btns">'
@@ -2152,9 +2202,8 @@ function afficherPhotos(focus) {
         const img = li.querySelector('img');
         img.src = p.dataUrl;
         img.alt = legende;
-        img.title = 'Agrandir';
+        img.title = 'Glisser pour déplacer · cliquer pour agrandir';
         img.draggable = false;
-        img.addEventListener('click', () => zoomPhoto(p.dataUrl, legende));
         li.querySelector('.conv-photo-num').textContent = i === 0 ? '⭐ 1' : String(i + 1);
         if (i === 0) li.title = 'Photo de couverture';
         const [g, d, x] = li.querySelectorAll('button');
@@ -2165,11 +2214,6 @@ function afficherPhotos(focus) {
         d.addEventListener('click', () => deplacerPhoto(i, i + 1, 'd'));
         x.addEventListener('click', () => majPhotos(photos.filter((_, k) => k !== i)));
         // Glisser-déposer (ordinateur) ; sur téléphone, les flèches font la même chose
-        li.addEventListener('dragstart', e => { depart = i; li.classList.add('glisse'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); });
-        li.addEventListener('dragend', () => li.classList.remove('glisse'));
-        li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('cible'); });
-        li.addEventListener('dragleave', () => li.classList.remove('cible'));
-        li.addEventListener('drop', e => { e.preventDefault(); li.classList.remove('cible'); if (depart !== null) deplacerPhoto(depart, i); });
         box.appendChild(li);
     });
     if (focus) {
