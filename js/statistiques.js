@@ -1,10 +1,10 @@
 /* EuphorIA — statistiques de l'agence (V3)
    Calculées depuis l'historique de l'agent réseaux sociaux (comptes/{email}/historique), sur une période réglable,
    avec les moyennes par jour / semaine et la comparaison avec la période précédente. */
-import { $, ouvrirPage } from './page.js';
-import { historiquePeriode } from './services.js';
+import { $, ouvrirPage, toast } from './page.js';
+import { historiquePeriode, lireTauxHoraire, enregistrerTauxHoraire } from './services.js';
 import { listerComptes } from './auth.js';
-import { TEMPS_GAGNE } from './agents-config.js';
+import { TEMPS_GAGNE, TAUX_HORAIRE } from './agents-config.js';
 
 const JOUR = 864e5;
 const fr = (n, d = 1) => Number(n).toLocaleString('fr-BE', { maximumFractionDigits: d, minimumFractionDigits: 0 });
@@ -13,6 +13,10 @@ const TYPES = [['presentation', 'Présentation', '🏠'], ['photos', 'Photos', '
 const RESEAUX = [['facebook', 'Facebook', '📘'], ['instagram', 'Instagram', '📸']];
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 let jours = 30, donnees = [];
+// Taux horaire brut utilisé pour chiffrer le temps gagné (null = salaire minimum du secteur)
+let tauxPerso = null;
+const taux = () => tauxPerso || TAUX_HORAIRE.defaut;
+const euros = v => Number(v).toLocaleString('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: v >= 100 ? 0 : 2 });
 // Admin : statistiques des agences (toutes ou une seule), pas les siennes
 let modeAdmin = false, agences = [];
 const TOUTES = '*';
@@ -73,13 +77,14 @@ function afficherKpis(act, prec) {
         ['📝', fr(act.brouillons, 0), 'brouillons créés', 'non publiés pour l\'instant'],
         ['✕', fr(act.rejetees, 0), 'rejetées', act.taux === null ? '' : 'taux de validation ' + Math.round(act.taux * 100) + ' %'],
         ['✏️', act.modifs === null ? '—' : fr(act.modifs, 1), 'modifications en moyenne', 'par publication validée'],
-        ['⏱️', heuresLisibles(act.gagne), 'temps gagné (estimation)', act.validees ? '≈ ' + heuresLisibles(act.gagne / act.validees) + ' par publication · ' + heuresLisibles(act.gagne / jours * 7) + ' / semaine' : 'aucune publication validée', evT]
+        ['⏱️', heuresLisibles(act.gagne), 'temps gagné (estimation)', act.validees ? '≈ ' + heuresLisibles(act.gagne / act.validees) + ' par publication · ' + heuresLisibles(act.gagne / jours * 7) + ' / semaine' : 'aucune publication validée', evT],
+        ['💶', euros(act.gagne / 60 * taux()), 'valeur du temps gagné (brut)', 'à ' + euros(taux()) + ' brut / h' + (tauxPerso ? ' (votre taux)' : ' (salaire minimum du secteur)') + (jours === 30 ? '' : ' · ≈ ' + euros(act.gagne / 60 * taux() / jours * 30) + ' / mois'), evT, 'kpi-argent']
     ];
     const box = $('stats-kpis');
     box.innerHTML = '';
-    tuiles.forEach(([ico, val, lib, sous, evo]) => {
+    tuiles.forEach(([ico, val, lib, sous, evo, cls]) => {
         const d = document.createElement('div');
-        d.className = 'card kpi';
+        d.className = 'card kpi' + (cls ? ' ' + cls : '');
         d.innerHTML = '<span class="kpi-ico" aria-hidden="true"></span><strong></strong><span class="kpi-lib"></span><small></small>' + (evo && evo.txt ? '<em></em>' : '');
         d.querySelector('.kpi-ico').textContent = ico;
         d.querySelector('strong').textContent = val;
@@ -231,6 +236,39 @@ async function charger() {
     catch (e) { console.error(e); $('stats-kpis').innerHTML = '<p class="err">Statistiques indisponibles (' + e.message + ').</p>'; return; }
     calculer();
 }
+/* ---------- Taux horaire brut ---------- */
+function afficherTaux(admin, vue) {
+    const perso = !!tauxPerso;
+    $('taux-actuel').textContent = 'Taux utilisé : ' + euros(taux()) + ' brut / h' + (perso ? ' (le vôtre)' : '');
+    $('taux-explication').textContent = (admin
+        ? 'Pour toutes les agences, le temps gagné est chiffré au salaire minimum d\'un employé d\'agence immobilière en Belgique : '
+        : 'Par défaut, le temps gagné est chiffré au salaire minimum d\'un employé d\'agence immobilière en Belgique : ')
+        + TAUX_HORAIRE.mensuel.toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' }) + ' brut par mois pour un temps plein (' + TAUX_HORAIRE.source + '), soit ' + euros(TAUX_HORAIRE.defaut) + ' brut de l\'heure.'
+        + (admin || vue ? '' : ' Indiquez votre propre taux horaire brut pour une estimation plus juste : il n\'est visible que par vous.');
+    $('form-taux').hidden = admin || !!vue;
+    $('taux-horaire').value = perso ? tauxPerso : '';
+    $('taux-horaire').placeholder = String(TAUX_HORAIRE.defaut).replace('.', ',');
+    $('taux-defaut').hidden = !perso;
+}
+async function changerTaux(valeur) {
+    try {
+        tauxPerso = await enregistrerTauxHoraire(valeur);
+        toast(tauxPerso ? '✅ Taux enregistré : ' + euros(tauxPerso) + ' brut / h.' : 'Retour au salaire minimum du secteur.');
+    } catch (e) { console.error(e); toast('Enregistrement impossible (' + (e.code || e.message) + ').', 'err', 6000); return; }
+    afficherTaux(false, false);
+    if (donnees.length) calculer();
+}
+function initTaux(admin, vue) {
+    afficherTaux(admin, vue);
+    $('form-taux').addEventListener('submit', e => {
+        e.preventDefault();
+        const v = Number(String($('taux-horaire').value).replace(',', '.'));
+        if (!(v >= 1 && v <= 500)) { toast('Indiquez un taux horaire brut entre 1 et 500 €.', 'err'); $('taux-horaire').focus(); return; }
+        changerTaux(v);
+    });
+    $('taux-defaut').addEventListener('click', () => changerTaux(null));
+}
+
 function choisir(j) {
     jours = Math.min(730, Math.max(1, Math.round(j) || 30));
     document.querySelectorAll('#periode-choix button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.jours) === jours)));
@@ -257,6 +295,8 @@ async function init() {
         const c = agences.find(x => x.email === sel.value);
         document.querySelector('.welcome h1').textContent = '📊 ' + (c ? 'Statistiques : ' + (c.agence || c.email) : 'Statistiques des agences');
     }
+    if (!modeAdmin) { try { tauxPerso = await lireTauxHoraire(); } catch (e) { console.warn('Taux horaire illisible :', e.message); } }
+    initTaux(modeAdmin, s.vue);
     document.querySelectorAll('#periode-choix button').forEach(b => b.addEventListener('click', () => choisir(Number(b.dataset.jours))));
     let minuteur;
     $('periode-jours').addEventListener('input', e => { clearTimeout(minuteur); minuteur = setTimeout(() => { if (Number(e.target.value) > 0) choisir(Number(e.target.value)); }, 500); });

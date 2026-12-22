@@ -921,6 +921,15 @@ body.vue-admin #conv-panel .conv-form, body.vue-admin .conv-choix { opacity: .5;
 .kpi small { font-size: 12.5px; color: #94a3b8; }
 .kpi em { font-style: normal; font-size: 12px; font-weight: 700; margin-top: 4px; color: #94a3b8; }
 .kpi em.hausse { color: #86efac; } .kpi em.baisse { color: #fca5a5; }
+/* Valeur du temps gagné : taux horaire brut */
+.stats-taux { margin-top: 18px; }
+.taux-form[hidden] { display: none; }
+.taux-form label { display: block; font-weight: 600; font-size: 14px; color: #e2e8f0; margin: 4px 0 6px; }
+.taux-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.taux-ligne input { width: 130px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(2, 6, 23, .5); color: #fff; font: 600 15px 'Inter', sans-serif; }
+.taux-ligne input:focus { outline: none; border-color: var(--blue-l); box-shadow: 0 0 0 3px rgba(96, 165, 250, .2); }
+.taux-ligne span { color: #94a3b8; font-size: 14px; }
+.kpi.kpi-argent strong { color: #86efac; }
 .graphe { position: relative; display: grid; grid-template-columns: repeat(var(--n, 30), 1fr); align-items: end; gap: 3px; height: 200px; padding: 0 0 22px; margin-top: 10px; border-bottom: 1px solid var(--line); }
 .g-col { position: relative; height: 100%; display: flex; flex-direction: column-reverse; justify-content: flex-start; border-radius: 4px 4px 0 0; }
 .g-col:hover { background: rgba(255,255,255,.05); }
