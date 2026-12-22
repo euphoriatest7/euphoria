@@ -149,6 +149,9 @@ mark.a-completer {
     margin-top: 36px;
     font-weight: 600;
 }
+.legal-back-haut {
+    margin: 0 0 18px;
+}
 
 @media (max-width: 640px) {
     .legal-page {

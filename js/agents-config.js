@@ -69,7 +69,7 @@ export const AGENTS = {
     reseaux: {
         nom: 'Agent réseaux sociaux',
         icone: '📣',
-        intro: 'Choisissez le type de publication, puis répondez aux questions de l\'agent (par exemple l\'identifiant du bien).',
+        intro: 'Choisissez le type de publication ou parlez à Euphoria, puis répondez à ses questions.',
         mode: 'conversation',
         // Bloc « Comptes connectés » : réseaux connectés via Zernio (géré par n8n).
         reseauxSociaux: true,

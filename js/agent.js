@@ -2275,7 +2275,9 @@ async function init() {
     $('agent-nom').textContent = agent.nom;
     $('agent-intro').textContent = agent.intro;
     if (APERCU || !agent.webhookUrl) {
-        $('apercu-note').innerHTML = '<strong>Mode simulation</strong> — cet agent n\'est pas encore relié à n8n : le test affiche un journal fictif.';
+        $('apercu-note').innerHTML = agent.mode === 'conversation'
+            ? '<strong>Mode simulation</strong> — cet agent n\'est pas encore relié à n8n : les réponses et les aperçus sont fictifs.'
+            : '<strong>Mode simulation</strong> — cet agent n\'est pas encore relié à n8n : le test affiche un journal fictif.';
         $('apercu-note').hidden = false;
     }
     if (agent.mode === 'conversation') {
@@ -2291,8 +2293,11 @@ async function init() {
         });
         $('btn-test').hidden = true;
         $('journal').innerHTML = '<li class="muted">Les échanges avec l\'agent s\'afficheront ici.</li>';
-        // Le journal technique ne sert qu'à EuphorIA : visible pour l'admin (y compris en vue d'une agence), caché pour les agences.
-        $('journal-panel').hidden = !(session.compte.role === 'admin' || session.vue);
+        // Le journal et la pastille d'état ne servent qu'à EuphorIA : visibles pour l'admin (y compris en vue d'une agence),
+        // cachés pour les agences, qui suivent tout dans la discussion.
+        const voitTechnique = session.compte.role === 'admin' || !!session.vue;
+        $('journal-panel').hidden = !voitTechnique;
+        document.querySelector('.agent-actions').hidden = !voitTechnique;
         $('actions-panel').hidden = false;
         construireActions();
         $('evt-tous').addEventListener('click', () => { tousLesEvenements = !tousLesEvenements; construireEvenements(); });
