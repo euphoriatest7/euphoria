@@ -935,7 +935,7 @@ function afficherErreurs() {
         if (!e.vu) {
             const b = document.createElement('button');
             b.type = 'button'; b.className = 'btn-small'; b.textContent = '✓ Vu';
-            b.addEventListener('click', async () => { b.disabled = true; try { await marquerErreursVues([e.id]); e.vu = true; } catch (err) { console.error(err); toast('Refusé.', 'err'); } afficherErreurs(); afficherStats(comptesCache, activitesCache); });
+            b.addEventListener('click', async () => { b.disabled = true; try { await marquerErreursVues([e.id]); e.vu = true; } catch (err) { console.error(err); if (err.code === 'not-found') { toast('Erreur déjà effacée de la base : liste mise à jour.'); chargerErreurs(); return; } toast('Refusé' + (err.code ? ' (' + err.code + ')' : '') + (err.code === 'permission-denied' ? ' : règle Firestore « erreurs » à mettre à jour.' : '.'), 'err', 8000); } afficherErreurs(); afficherStats(comptesCache, activitesCache); });
             acts.appendChild(b);
         }
         ul.appendChild(li);
@@ -949,7 +949,7 @@ function initErreurs() {
         const ids = filtreErreurs().filter(e => !e.vu).map(e => e.id);
         if (!ids.length) return;
         try { await marquerErreursVues(ids); erreursAgents.forEach(e => { if (ids.includes(e.id)) e.vu = true; }); toast(ids.length + ' erreur(s) marquée(s) comme vue(s).'); }
-        catch (err) { console.error(err); toast('Refusé.', 'err'); }
+        catch (err) { console.error(err); if (err.code === 'not-found') { toast('Erreur déjà effacée de la base : liste mise à jour.'); chargerErreurs(); return; } toast('Refusé' + (err.code ? ' (' + err.code + ')' : '') + (err.code === 'permission-denied' ? ' : règle Firestore « erreurs » à mettre à jour.' : '.'), 'err', 8000); }
         afficherErreurs(); afficherStats(comptesCache, activitesCache);
     });
     $('err-effacer').addEventListener('click', async () => {
@@ -957,7 +957,7 @@ function initErreurs() {
         if (!ids.length) { toast('Aucune erreur vue à effacer.'); return; }
         if (!confirm('Effacer définitivement ' + ids.length + ' erreur(s) déjà vue(s) ?')) return;
         try { await supprimerErreurs(ids); toast(ids.length + ' erreur(s) effacée(s).'); journaliserEtRecharger('erreurs_effacees', '', ids.length + ' erreur(s)'); }
-        catch (err) { console.error(err); toast('Suppression refusée.', 'err'); }
+        catch (err) { console.error(err); toast('Suppression refusée' + (err.code ? ' (' + err.code + ')' : '') + '.', 'err', 8000); }
         chargerErreurs();
     });
     chargerErreurs();
