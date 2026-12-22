@@ -216,7 +216,34 @@ function reduireChat() {
     $('chat-launcher').setAttribute('aria-expanded', 'false');
 }
 
+/* Fil de la discussion de chaque demande (clé = session), gardé avec l'élément de l'historique (7 jours, comme lui).
+   Texte seulement (pas d'images), limité en taille. */
+const FIL_MAX = 80, FIL_TEXTE_MAX = 800;
+const fils = new Map();
+function noterFil(qui, texte, cle = conv.session) {
+    texte = String(texte || '').trim();
+    if (!cle || !texte) return;
+    const fil = fils.get(cle) || [];
+    fil.push({ de: qui === 'moi' ? 'moi' : 'agent', texte: texte.slice(0, FIL_TEXTE_MAX), t: new Date().toISOString() });
+    fils.set(cle, fil.slice(-FIL_MAX));
+    // Brouillon déjà enregistré : on y ajoute les derniers messages (regroupés, une écriture au plus toutes les 2 s).
+    clearTimeout(noterFil.minuterie);
+    noterFil.minuterie = setTimeout(() => {
+        const h = historique.find(x => x.cle === cle);
+        if (h && h.statut === 'brouillon' && conv.session === cle && !(session && session.vue)
+            && (h.conversation || []).length !== fils.get(cle).length) sauverHistorique({ ...h });
+    }, 2000);
+}
+/** Messages déjà affichés dans la discussion (ex. échangés avec l'assistant avant de lancer la demande). */
+function filAffiche() {
+    return [...$('conv').querySelectorAll('li.bulle:not(.typing)')].map(li => ({
+        de: li.classList.contains('moi') ? 'moi' : 'agent',
+        texte: (li.classList.contains('apercu-mini') ? '🖼️ ' : '') + li.innerText.trim().slice(0, FIL_TEXTE_MAX), t: new Date().toISOString()
+    })).filter(m => m.texte).slice(-FIL_MAX);
+}
+
 function bulle(qui, texte, extra) {
+    if (extra !== 'typing' && extra !== 'apercu-mini') noterFil(qui, texte);
     const vide = $('conv').querySelector('.conv-vide');
     if (vide) vide.remove();
     if (qui === 'agent' && extra !== 'typing' && $('conv-panel').hidden) {
@@ -420,25 +447,25 @@ function demandeRecue(rep, texte) {
     if (decision) {
         if (decision === 'rejet') {
             statutApercu('Rejeté', 'err');
-            if (h) majStatutHistorique('rejete');
             bulle('agent', '❌ D\'accord, cette publication ne sera pas publiée.');
+            if (h) majStatutHistorique('rejete');
         } else {
             statutApercu(decision === 'modification' ? 'Modification demandée' : decision === 'programmation' ? 'Programmation en cours' : 'Publication en cours', 'ok');
-            if (h) sauverHistorique({ ...h, statut: 'attente', enCours: decision, message: '', reseaux: [...(cibles || [])], programme: decision === 'programmation' ? conv.donnees.programmeLe : '', maj: new Date().toISOString() });
             bulle('agent', (decision === 'modification' ? '🔄 C\'est noté, je retravaille la publication.' : (rep.messages || []).filter(Boolean)[0] || '🚀 C\'est parti !')
                 + '\n\n📥 Vous pouvez fermer cette page : le résultat s\'affichera dans l\'historique' + (decision === 'modification' ? ' (« Brouillons ») dès que la nouvelle version sera prête.' : '.'));
+            if (h) sauverHistorique({ ...h, statut: 'attente', enCours: decision, message: '', reseaux: [...(cibles || [])], programme: decision === 'programmation' ? conv.donnees.programmeLe : '', maj: new Date().toISOString() });
         }
         log('Décision envoyée : ' + decision + '.', 'ok');
     } else {
         const delai = ((rep.messages || []).join(' ').match(/Comptez[^.]*/) || [''])[0];
         const { consigne, apercuActuel, programmeLe, ...donnees } = conv.donnees || {};
+        bulle('agent', '📥 C\'est envoyé ! Je prépare votre publication' + (delai ? ' (' + delai.charAt(0).toLowerCase() + delai.slice(1) + ')' : '') + '.'
+            + '\n\nElle s\'affichera ici dès qu\'elle sera prête. Vous pouvez aussi fermer cette page : vous la retrouverez dans l\'historique (« En attente », puis « Brouillons »).');
         sauverHistorique({
             cle: conv.session, session: conv.session, parcours: conv.parcours || '', type: conv.type || '', titre: conv.titre || conv.type || 'Publication',
             statut: 'attente', apercu: {}, donnees, demande: [donnees.bienId && 'Bien ' + donnees.bienId, donnees.banniere && 'bannière ' + donnees.banniere, texte, donnees.precisions].filter(Boolean).join(' · ').slice(0, 500), message: '',
             cree: new Date().toISOString(), maj: new Date().toISOString()
         });
-        bulle('agent', '📥 C\'est envoyé ! Je prépare votre publication' + (delai ? ' (' + delai.charAt(0).toLowerCase() + delai.slice(1) + ')' : '') + '.'
-            + '\n\nElle s\'affichera ici dès qu\'elle sera prête. Vous pouvez aussi fermer cette page : vous la retrouverez dans l\'historique (« En attente », puis « Brouillons »).');
         log('Demande envoyée à l\'agent : le résultat arrivera dans l\'historique.', 'ok');
         basculerHistorique(true);
     }
@@ -929,6 +956,7 @@ function masquerApercu() {
 
 /** Résumé de l'aperçu directement dans la bulle Euphoria (bannière, titre, début du texte). */
 function bulleApercu(a) {
+    noterFil('agent', '🖼️ Aperçu · version ' + conv.version + (a.titre ? ' · ' + a.titre : '') + (a.texte ? '\n' + String(a.texte).slice(0, 300) : ''));
     const li = bulle('agent', '', 'apercu-mini');
     li.textContent = '';
     const ban = String(a.banniere || '').toLowerCase();
@@ -1394,6 +1422,7 @@ function lancerAction(action, parAssistant) {
     if (conv.occupe || bloque()) return;
     if (assistant && !parAssistant) assistant.oublier();
     conv.session = nouvelleSession();
+    fils.set(conv.session, parAssistant ? filAffiche() : []);
     conv.etat = null;
     conv.donnees = { ...(action.donnees || {}) };
     conv.type = action.type || action.valeur;
@@ -1551,6 +1580,8 @@ function majStatutHistorique(statut) {
     sauverHistorique({ ...h, statut, reseaux: [...(cibles || [])], programme: statut === 'programme' ? conv.donnees.programmeLe : '', maj: new Date().toISOString() });
 }
 async function sauverHistorique(p) {
+    const fil = fils.get(p.cle);
+    if (fil && fil.length) p = { ...p, conversation: fil.slice(-FIL_MAX) };
     historique = [p, ...historique.filter(x => x.cle !== p.cle)];
     afficherHistorique();
     try { await enregistrerHistorique(p); }
@@ -1683,6 +1714,7 @@ function ouvrirPublication(h) {
         ? '⏳ L\'agent prépare cette publication. Elle passera dans « Brouillons » dès qu\'elle sera prête (cette fenêtre se met à jour toute seule).' + (h.demande ? '\n\nVotre demande : « ' + h.demande + ' »' : '')
         : h.message || ''));
     $('pub-reseaux').textContent = (h.reseaux && h.reseaux.length) ? 'Réseaux : ' + listeFr(h.reseaux.map(nomReseau)) : '';
+    afficherFil(h);
     // Un brouillon peut être repris tant que l'agent l'attend (2 jours maximum côté n8n).
     const recent = Date.now() - new Date(h.maj || h.cree).getTime() < 2 * 864e5;
     $('pub-reprendre').hidden = h.statut !== 'brouillon';
@@ -1693,6 +1725,24 @@ function ouvrirPublication(h) {
     $('pub-reprendre').disabled = !recent;
     $('pub-reprendre').title = recent ? '' : 'Plus de 2 jours : l\'agent n\'attend plus ce brouillon.';
     $('dlg-publication').showModal();
+}
+/** « 💬 Conversation » dans la fenêtre de détail : les échanges qui ont mené à cette publication. */
+function afficherFil(h) {
+    const fil = Array.isArray(h.conversation) && h.conversation.length ? h.conversation : (fils.get(h.cle) || []);
+    const box = $('pub-conv');
+    box.hidden = !fil.length;
+    box.open = false;
+    $('pub-conv-nb').textContent = fil.length + ' message' + (fil.length > 1 ? 's' : '');
+    const ol = $('pub-conv-liste');
+    ol.innerHTML = '';
+    fil.forEach(m => {
+        const li = document.createElement('li');
+        li.className = 'bulle ' + (m.de === 'moi' ? 'moi' : 'agent');
+        li.textContent = m.texte;
+        const d = new Date(m.t);
+        if (!isNaN(d)) li.title = d.toLocaleString('fr-BE');
+        ol.appendChild(li);
+    });
 }
 /** La discussion attend-elle quelque chose ? (sinon on peut y afficher un résultat arrivé entre-temps) */
 const discussionLibre = () => !conv.occupe && !conv.etat && !(session && session.vue);
@@ -1706,6 +1756,7 @@ function reprendreBrouillon() {
 function chargerBrouillon(h, message) {
     if (assistant) assistant.oublier();
     conv.session = h.session || h.cle;
+    if (!fils.has(conv.session)) fils.set(conv.session, Array.isArray(h.conversation) ? [...h.conversation] : []);
     conv.etat = 'validation';
     conv.donnees = { ...(h.donnees || {}) };
     conv.type = h.type || '';
