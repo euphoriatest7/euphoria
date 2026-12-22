@@ -498,7 +498,20 @@ async function envoyer(texte, affiche) {
     if (texte === 'Programmer' && affiche === null) bulle('agent', '🕒 Programmation pour le ' + dateLisible(conv.donnees.programmeLe) + '…');
     if (affiche !== null) {
         const li = bulle('moi', (fichier && fichier.photos ? '📸 ' + fichier.photos.length + ' photos · ' : '') + (affiche || texte));
-        if (fichier) {
+        if (fichier && fichier.photos) {
+            // Présentation : toutes les photos, dans l'ordre envoyé (la 1re = couverture)
+            const grille = document.createElement('div');
+            grille.className = 'bulle-photos';
+            fichier.photos.forEach((p, i) => {
+                const im = document.createElement('img');
+                im.src = p.dataUrl;
+                im.alt = i === 0 ? 'Photo 1 (couverture)' : 'Photo ' + (i + 1);
+                im.title = im.alt;
+                im.addEventListener('click', () => zoomPhoto(p.dataUrl, im.alt));
+                grille.appendChild(im);
+            });
+            li.prepend(grille);
+        } else if (fichier) {
             const img = document.createElement(fichier.video ? 'video' : 'img');
             img.className = 'bulle-photo';
             img.src = fichier.dataUrl;
@@ -2038,6 +2051,8 @@ function retirerPiece() {
     $('conv-piece').hidden = true;
     $('conv-fichier').value = '';
     $('conv-piece-video').removeAttribute('src');
+    $('conv-photos').hidden = true;
+    $('conv-photos').innerHTML = '';
 }
 /** Remet un fichier déjà lu en pièce jointe (envoi raté, ou demande corrigée avec l'assistant). */
 function remettrePiece(fichier) {
@@ -2047,6 +2062,7 @@ function remettrePiece(fichier) {
     $('conv-piece-img').hidden = !!fichier.video;
     $('conv-piece-video').hidden = !fichier.video;
     $('conv-piece').hidden = false;
+    if (fichier.photos) afficherPhotos();
 }
 async function compresserPhoto(f, max = PHOTO_MAX) {
     const url = URL.createObjectURL(f);
@@ -2077,16 +2093,88 @@ async function choisirPhotosBien(fichiers) {
         for (const f of bons.slice(0, Math.max(0, place))) nouvelles.push(await compresserPhoto(f, 1280));
         const photos = [...deja, ...nouvelles];
         if (!photos.length) return;
-        conv.piece = { ...photos[0], photos };
-        $('conv-piece-img').src = photos[0].dataUrl;
-        $('conv-piece-nom').textContent = nomPhotos(photos.length);
-        $('conv-piece-img').hidden = false;
-        $('conv-piece-video').hidden = true;
-        $('conv-piece').hidden = false;
+        majPhotos(photos);
         $('conv-input').focus({ preventScroll: true });
         if (assistant) assistant.apresFichier();
     } catch (e) {
         toast('Impossible de lire une des photos.', 'err');
+    }
+}
+/** Photos de la présentation : la 1re est la couverture ; l'ordre ici est celui envoyé à l'agent. */
+function majPhotos(photos, focus) {
+    if (!photos.length) { retirerPiece(); return; }
+    conv.piece = { ...photos[0], photos };
+    $('conv-piece-video').hidden = true;
+    $('conv-piece').hidden = false;
+    afficherPhotos(focus);
+}
+function deplacerPhoto(de, vers, act) {
+    const p = [...conv.piece.photos];
+    if (vers < 0 || vers >= p.length || de === vers) return;
+    const [x] = p.splice(de, 1);
+    p.splice(vers, 0, x);
+    majPhotos(p, act ? { i: vers, act } : null);
+}
+/** Agrandit une photo (clic sur une vignette). */
+function zoomPhoto(src, legende) {
+    let d = $('photo-zoom');
+    if (!d) {
+        d = document.createElement('dialog');
+        d.id = 'photo-zoom';
+        d.className = 'photo-zoom';
+        d.innerHTML = '<img alt=""><p></p>';
+        d.addEventListener('click', () => d.close());
+        document.body.appendChild(d);
+    }
+    d.querySelector('img').src = src;
+    d.querySelector('img').alt = legende;
+    d.querySelector('p').textContent = legende + ' · cliquez pour fermer';
+    d.showModal();
+}
+function afficherPhotos(focus) {
+    const box = $('conv-photos');
+    const photos = conv.piece && conv.piece.photos;
+    box.innerHTML = '';
+    box.hidden = !photos;
+    if (!photos) return;
+    $('conv-piece-img').hidden = true;
+    $('conv-piece-nom').textContent = nomPhotos(photos.length);
+    $('conv-piece-nom').title = photos.length > 1 ? 'Glissez une photo ou utilisez ◀ ▶ pour changer l\'ordre ; cliquez pour agrandir' : '';
+    let depart = null;
+    photos.forEach((p, i) => {
+        const li = document.createElement('li');
+        li.className = 'conv-photo' + (i === 0 ? ' couverture' : '');
+        li.draggable = true;
+        li.dataset.i = i;
+        const legende = i === 0 ? 'Photo 1 (couverture)' : 'Photo ' + (i + 1);
+        li.innerHTML = '<img alt=""><span class="conv-photo-num"></span><div class="conv-photo-btns">'
+            + '<button type="button" data-act="g">◀</button><button type="button" data-act="d">▶</button><button type="button" data-act="x">✕</button></div>';
+        const img = li.querySelector('img');
+        img.src = p.dataUrl;
+        img.alt = legende;
+        img.title = 'Agrandir';
+        img.draggable = false;
+        img.addEventListener('click', () => zoomPhoto(p.dataUrl, legende));
+        li.querySelector('.conv-photo-num').textContent = i === 0 ? '⭐ 1' : String(i + 1);
+        if (i === 0) li.title = 'Photo de couverture';
+        const [g, d, x] = li.querySelectorAll('button');
+        g.disabled = i === 0; g.title = i === 1 ? 'Mettre en couverture' : 'Avancer'; g.setAttribute('aria-label', legende + ' : ' + g.title.toLowerCase());
+        d.disabled = i === photos.length - 1; d.title = 'Reculer'; d.setAttribute('aria-label', legende + ' : reculer');
+        x.title = 'Retirer cette photo'; x.setAttribute('aria-label', 'Retirer la ' + legende.toLowerCase());
+        g.addEventListener('click', () => deplacerPhoto(i, i - 1, 'g'));
+        d.addEventListener('click', () => deplacerPhoto(i, i + 1, 'd'));
+        x.addEventListener('click', () => majPhotos(photos.filter((_, k) => k !== i)));
+        // Glisser-déposer (ordinateur) ; sur téléphone, les flèches font la même chose
+        li.addEventListener('dragstart', e => { depart = i; li.classList.add('glisse'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); });
+        li.addEventListener('dragend', () => li.classList.remove('glisse'));
+        li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('cible'); });
+        li.addEventListener('dragleave', () => li.classList.remove('cible'));
+        li.addEventListener('drop', e => { e.preventDefault(); li.classList.remove('cible'); if (depart !== null) deplacerPhoto(depart, i); });
+        box.appendChild(li);
+    });
+    if (focus) {
+        const b = box.querySelector('[data-i="' + focus.i + '"] [data-act="' + focus.act + '"]');
+        (b && !b.disabled ? b : box.querySelector('[data-i="' + focus.i + '"] img')).focus();
     }
 }
 async function choisirPhoto() {
