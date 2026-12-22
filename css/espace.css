@@ -1197,6 +1197,17 @@ tr.ligne-membre { background: rgba(99, 102, 241, .04); }
 .membre-tag { display: block; font-size: 11.5px; color: #94a3b8; margin-top: 2px; overflow-wrap: anywhere; }
 .membre-tag[hidden] { display: none; }
 .membres-toggle { margin: 6px 0 0 10px; padding: 3px 10px; font-size: 12px; }
+/* Page « Mes informations » : utilisateurs ajoutés par l'agence */
+#membres { margin-top: 20px; }
+.membres-liste { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 8px; }
+.membres-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid rgba(148,163,184,.18); border-radius: 12px; background: rgba(15,23,42,.45); }
+.membres-liste li > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.membres-liste li small { display: block; color: #94a3b8; font-size: 12px; }
+.membres-liste li.doc-vide { display: block; color: #94a3b8; }
+.membre-ajout { display: flex; flex-wrap: wrap; gap: 10px; }
+.membre-ajout input { flex: 1 1 240px; min-width: 0; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: rgba(2, 6, 23, .5); color: #fff; font: 15px 'Inter', sans-serif; }
+.membre-ajout input:focus { outline: none; border-color: var(--blue-l); box-shadow: 0 0 0 3px rgba(96, 165, 250, .2); }
+.membre-ajout[hidden] { display: none; }
 .fiche-utilisateurs { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
 .fiche-utilisateurs li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .fiche-utilisateurs li > span { flex: 1 1 260px; }

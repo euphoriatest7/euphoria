@@ -2147,7 +2147,10 @@ async function choixAgentTest() {
     try { choix = sessionStorage.getItem(cleTest) || 'simulation'; } catch { /* rien */ }
     let comptes = [];
     try { comptes = await listerComptes(); } catch (e) { console.warn('Comptes indisponibles :', e.message); }
-    const agences = comptes.filter(c => c.role !== 'admin' && !c.rattache && /^https:\/\//.test(String(((c.agents || {})[cle] || {}).webhook || '').trim()));
+    // Comptes (agences ET admins) qui ont leur propre workflow pour cet agent ; le sien en premier
+    const moi = String(session.user.email || '').toLowerCase();
+    const agences = comptes.filter(c => !c.rattache && /^https:\/\//.test(String(((c.agents || {})[cle] || {}).webhook || '').trim()))
+        .sort((a, b) => (b.email === moi) - (a.email === moi));
     if (choix === 'simulation') agent.webhookUrl = '';
     else if (choix !== 'defaut') {
         const c = agences.find(x => x.email === choix);
@@ -2160,13 +2163,14 @@ async function choixAgentTest() {
     const sel = box.querySelector('select');
     const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
     opt('defaut', '⚙️ Agent par défaut du site' + (defaut ? ' (' + fin(defaut) + ')' : ''));
-    agences.forEach(c => opt(c.email, '🏢 ' + (c.agence || c.email) + ' — son workflow (' + fin(c.agents[cle].webhook) + ')'));
+    agences.forEach(c => opt(c.email, (c.email === moi ? '👤 Mon compte — mon workflow' : (c.role === 'admin' ? '🛠️ ' : '🏢 ') + (c.agence || c.email) + (c.role === 'admin' ? ' (admin)' : '') + ' — son workflow') + ' (' + fin(c.agents[cle].webhook) + ')'));
     opt('simulation', '🧪 Simulation (sans n8n, rien n\'est publié)');
     sel.value = choix;
     const info = box.querySelector('small');
     info.textContent = choix === 'simulation' ? 'Réponses simulées dans le navigateur : idéal pour tester l\'interface.'
         : choix === 'defaut' ? (agences.length ? 'Workflow commun. ' + agences.length + ' agence(s) ont leur propre workflow.' : 'Aucune agence n\'a de workflow propre pour cet agent (réglable dans l\'admin → Gérer).')
-        : '⚠️ Les tests passent par le workflow de cette agence : une publication validée partira sur ses réseaux connectés.';
+        : choix === moi ? '⚠️ Les tests passent par votre propre workflow : une publication validée partira sur les réseaux qui y sont connectés.'
+        : '⚠️ Les tests passent par le workflow de ce compte : une publication validée partira sur ses réseaux connectés.';
     box.classList.toggle('alerte', choix !== 'defaut' && choix !== 'simulation');
     sel.addEventListener('change', () => {
         try { sessionStorage.setItem(cleTest, sel.value); } catch { /* rien */ }
