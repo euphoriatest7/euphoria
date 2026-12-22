@@ -506,7 +506,10 @@ a.btn-small, a.btn-lien, a.link-danger { text-decoration: none; }   /* un lien e
 }
 .dlg input:focus, .dlg textarea:focus { border-color: var(--blue-l); box-shadow: 0 0 0 3px rgba(96, 165, 250, .2); }
 .dlg .hint { margin: -6px 0 0; }
-.dlg-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+/* Les boutons .btn sont en inline-flex : sans ceci, l'attribut hidden ne les cache pas */
+.dlg-actions [hidden] { display: none; }
+.dlg-actions > button, .dlg-actions > a { white-space: nowrap; }
 .raccourcis { display: flex; flex-wrap: wrap; gap: 8px; }
 .dlg { margin: auto; max-height: calc(100dvh - 32px); overflow: auto; }
 
@@ -538,6 +541,29 @@ a.btn-small, a.btn-lien, a.link-danger { text-decoration: none; }   /* un lien e
 .conv-piece button { background: none; border: 0; color: #94a3b8; cursor: pointer; font-size: 15px; padding: 4px 6px; }
 .conv-piece button:hover { color: #fff; }
 .bulle-photo { display: block; width: 100%; max-width: 220px; border-radius: 10px; margin-bottom: 6px; }
+/* Présentation : toutes les photos du bien, réordonnables avant l'envoi */
+.conv-piece { flex-wrap: wrap; }
+.conv-photos { flex: 1 0 100%; order: 10; list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; max-height: 190px; overflow-y: auto; }
+.conv-photos[hidden] { display: none; }
+.conv-photo { position: relative; border-radius: 10px; overflow: hidden; border: 2px solid transparent; background: rgba(2, 6, 23, .5); cursor: grab; }
+.conv-photo.couverture { border-color: #fbbf24; }
+.conv-photo.glisse { opacity: .4; }
+.conv-photo.cible { border-color: var(--blue-l); box-shadow: 0 0 0 3px rgba(96, 165, 250, .3); }
+.conv-piece .conv-photo img { display: block; width: 100%; height: 56px; object-fit: cover; border-radius: 0; cursor: zoom-in; }
+.conv-piece .conv-photo-num { flex: none; white-space: nowrap; overflow: visible; position: absolute; top: 4px; left: 4px; padding: 1px 7px; border-radius: 999px; background: rgba(15, 23, 42, .85); color: #fff; font-size: 11px; font-weight: 600; }
+.conv-photo.couverture .conv-photo-num { background: #fbbf24; color: #0f172a; }
+.conv-photo-btns { display: flex; justify-content: space-between; background: rgba(15, 23, 42, .9); }
+.conv-piece .conv-photo-btns button { flex: 1; padding: 3px 0; font-size: 12px; color: #cbd5e1; border-radius: 0; }
+.conv-piece .conv-photo-btns button:hover:not(:disabled) { background: rgba(96, 165, 250, .25); color: #fff; }
+.conv-piece .conv-photo-btns button:disabled { opacity: .3; cursor: default; }
+.conv-piece .conv-photo-btns button[data-act="x"]:hover { background: rgba(239, 68, 68, .35); }
+.bulle-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; max-width: 300px; margin-bottom: 6px; }
+.bulle-photos img { width: 100%; height: 56px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
+.bulle-photos img:first-child { outline: 2px solid #fbbf24; outline-offset: -2px; }
+.photo-zoom { border: 0; padding: 0; background: transparent; max-width: 92vw; max-height: 92vh; }
+.photo-zoom::backdrop { background: rgba(2, 6, 23, .85); }
+.photo-zoom img { display: block; max-width: 92vw; max-height: 86vh; border-radius: 12px; }
+.photo-zoom p { margin: 8px 0 0; text-align: center; color: #e2e8f0; font-size: 14px; }
 .bulle.photo-seule .bulle-photo { margin-bottom: 0; }
 .mini-image { display: block; width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; margin: 4px 0 6px; }
 
@@ -634,6 +660,7 @@ video.bulle-photo { background: #000; }
 .post-video figcaption, .mini-video figcaption {
     position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 6px;
     font: 700 11.5px 'Inter', sans-serif; color: #fff; background: rgba(15, 23, 42, .72); pointer-events: none;
+    bottom: auto;   /* sinon « bottom » des légendes photo étire l'étiquette sur toute la hauteur */
 }
 
 /* Événements : boutons sous la liste, événements locaux, fenêtre de recherche */
