@@ -54,6 +54,17 @@ const DESCRIPTIONS = {
 const un = (liste, v) => liste.includes(v) ? v : null;
 const vraiFaux = v => v === true || v === false ? v : null;
 const phrase = (v, max) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
+/** Classe énergétique : la reconnaissance vocale écrit souvent « PEBA », « P.E.B. b », « PEB-C », « PEB A plus »…
+    → toujours « PEB A », « PEB B », « PEB A+ » (lettre de A à G, en majuscule, après une espace). */
+const RE_PEB = /\b(?:p\s?\.?\s?e\s?\.?\s?b\s?\.?|p[eé]b[eé])\s*[:\-–]?\s*(?:classe\s+)?([a-g])\s*(\+{1,2}|plus(?:\s?plus)?)?(?![\p{L}\d])/giu;
+export function corrigerPeb(t) {
+    if (typeof t !== 'string') return t;
+    return t.replace(RE_PEB, (m, l, plus, i, tout) => {
+        // « le PEB a été refait » : ici « a » est le verbe avoir, pas la classe A
+        if (l === 'a' && !plus && /^\s+(été|ete|eu|un|une|des|du|le|la|les|bien|déjà|deja|toujours|jamais|pas|besoin|lieu|fait)(?![\p{L}])/iu.test(tout.slice(i + m.length))) return m;
+        return 'PEB ' + l.toUpperCase() + (plus ? (/plus\s?plus|\+\+/i.test(plus) ? '++' : '+') : '');
+    });
+}
 
 /** Ne garde de la réponse de l'IA que des valeurs connues. */
 function assainir(d, clesEvenements) {
@@ -206,7 +217,11 @@ export function initAssistant(p) {
             p.ouvrirSaisie();
             return;
         }
-        const entendu = audio ? phrase(rep.transcription, 1500) : texte;
+        // PEB : « PEBA » → « PEB A » dans ce qui a été entendu et dans ce que l'IA en a tiré
+        rep.transcription = corrigerPeb(rep.transcription);
+        rep.consigne = corrigerPeb(rep.consigne);
+        if (rep.demande && typeof rep.demande === 'object') ['description', 'consigne', 'precisions'].forEach(k => { rep.demande[k] = corrigerPeb(rep.demande[k]); });
+        const entendu = corrigerPeb(audio ? phrase(rep.transcription, 1500) : texte);
         if (!entendu) {
             if (++a.rates >= 2) { a.rates = 0; return repondre('Je n\'entends pas bien. Appuyez sur le micro quand vous voulez réessayer, ou écrivez votre demande.', { ecoute: false }); }
             return repondre('Je n\'ai pas bien entendu. Pouvez-vous répéter ?');
