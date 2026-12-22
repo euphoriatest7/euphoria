@@ -66,6 +66,14 @@ export function corrigerPeb(t) {
     });
 }
 
+/** Noms de marque mal écrits par la reconnaissance vocale : « Centurie », « Sentury », « Centuries vingt et un »… → « Century 21 ». */
+const RE_CENTURY = /\b[cs][eaé]n[tc]u?r(?:y|ys|ie|ies|i|is)(?:\s*(?:21|vingt[\s-]+et[\s-]+un))?(?![\p{L}\d])/giu;
+export function corrigerNoms(t) {
+    return typeof t === 'string' ? t.replace(RE_CENTURY, 'Century 21') : t;
+}
+/** Toutes les corrections de ce qui a été entendu. */
+const corriger = t => corrigerPeb(corrigerNoms(t));
+
 /** Ne garde de la réponse de l'IA que des valeurs connues. */
 function assainir(d, clesEvenements) {
     d = d && typeof d === 'object' ? d : {};
@@ -94,6 +102,17 @@ function typeDit(s, enCours) {
     // « photo » revient souvent dans les descriptions : le mot ne compte que pour commencer.
     if (!enCours && /\b(photos?|images?)\b|avant\W{0,4}apres/.test(s)) return 'photos';
     return null;
+}
+/** Événement cité dans la phrase (« pour Noël », « le nouvel an »…) : sa clé, ou null. Le nom le plus long gagne (« marché de Noël » avant « Noël »). */
+const motsSimples = t => ' ' + String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+function evenementDit(s, evenements) {
+    const phrase = motsSimples(s);
+    let trouve = null, long = 0;
+    for (const e of evenements) {
+        const noms = [e.nom, String(e.cle || '').replace(/-\d{4}-\d{2}-\d{2}$/, '')].map(motsSimples).filter(n => n.trim().length >= 3);
+        for (const n of noms) if (phrase.includes(n) && n.length > long) { trouve = e.cle; long = n.length; }
+    }
+    return trouve;
 }
 const NOMS = { presentation: 'la présentation', photos: 'votre photo', video: 'votre vidéo', sondage: 'votre sondage', avis: 'votre avis client' };
 /** Complète la demande : une information absente (null) n'efface pas ce qu'on savait déjà. */
@@ -218,10 +237,11 @@ export function initAssistant(p) {
             return;
         }
         // PEB : « PEBA » → « PEB A » dans ce qui a été entendu et dans ce que l'IA en a tiré
-        rep.transcription = corrigerPeb(rep.transcription);
-        rep.consigne = corrigerPeb(rep.consigne);
-        if (rep.demande && typeof rep.demande === 'object') ['description', 'consigne', 'precisions'].forEach(k => { rep.demande[k] = corrigerPeb(rep.demande[k]); });
-        const entendu = corrigerPeb(audio ? phrase(rep.transcription, 1500) : texte);
+        rep.transcription = corriger(rep.transcription);
+        rep.consigne = corriger(rep.consigne);
+        rep.reponse = corrigerNoms(rep.reponse);
+        if (rep.demande && typeof rep.demande === 'object') ['description', 'consigne', 'precisions'].forEach(k => { rep.demande[k] = corriger(rep.demande[k]); });
+        const entendu = corriger(audio ? phrase(rep.transcription, 1500) : texte);
         if (!entendu) {
             if (++a.rates >= 2) { a.rates = 0; return repondre('Je n\'entends pas bien. Appuyez sur le micro quand vous voulez réessayer, ou écrivez votre demande.', { ecoute: false }); }
             return repondre('Je n\'ai pas bien entendu. Pouvez-vous répéter ?');
@@ -237,6 +257,7 @@ export function initAssistant(p) {
     function decrire() {
         const ap = conv.etat === 'validation' ? p.apercu() : null;
         return {
+            agence: p.agence ? String(p.agence()).slice(0, 80) : '',
             etat: conv.etat || '', question: a.question.slice(0, 400), choix: [...$('conv-choix').querySelectorAll('.chip')].map(b => b.textContent).slice(0, 12),
             fichierAttendu: conv.fichierAttendu || '', fichierJoint: !!conv.piece,
             apercu: ap ? { type: conv.type || '', titre: String(ap.titre || '').slice(0, 200), texte: String(ap.texte || '').slice(0, 1200) } : null,
@@ -253,11 +274,17 @@ export function initAssistant(p) {
         // Les mots prononcés passent avant le type renvoyé par l'IA (un événement reste un événement : « une vidéo pour Noël »).
         const s = simplifier(entendu), enCours = conv.etat ? conv.parcours : null;
         const dit = typeDit(s, enCours), typeIA = nouvelle.type;
+        // L'événement cité dans la phrase passe avant ce que l'IA a compris (elle peut renvoyer « photos » pour « une photo pour Noël »).
+        const evtDit = evenementDit(entendu, p.evenements());
+        if (evtDit) nouvelle.evenement = evtDit;
+        // Réponse à « Pour quel événement ? » ou « Une photo ou une vidéo ? » : « photo » / « vidéo » est le format, pas un nouveau type.
+        const questionEvenement = !enCours && a.demande.type === 'evenement' && /^(Pour quel événement|Une photo ou une vidéo)/.test(a.question);
         const evenement = dit !== 'presentation' && dit !== 'sondage' && dit !== 'avis'
-            && (enCours === 'evenement' || (typeIA === 'evenement' && a.demande.type !== 'evenement' && !!nouvelle.evenement));
+            && (enCours === 'evenement' || questionEvenement || !!evtDit || (!dit && !enCours && /\bevenements?\b/.test(s)) || (typeIA === 'evenement' && a.demande.type !== 'evenement' && !!nouvelle.evenement));
         if (evenement) {
             nouvelle.type = 'evenement';
             if (dit === 'video') nouvelle.format = 'video';
+            else if (dit === 'photos') nouvelle.format = 'photo';
         } else if (dit) nouvelle.type = dit;
         const avant = enCours || a.demande.type;
         if (nouvelle.type && nouvelle.type !== avant) {

@@ -2362,6 +2362,7 @@ function demarrerAssistant() {
         $, conv, bulle, toast, log, bloque, envoyer, lancerAction, quitterParcours, programmerPour, demanderDate, dateLisible, dateIso, remettrePiece, ouvrirChat, afficherChoix, remplirSaisie, saisie,
         appeler: appelerAssistant,
         apercu: () => apercuCourant,
+        agence: () => (session.compte && session.compte.agence) || '',
         evenements: prochainsEvenements,
         actionEvenement: (cleEvt, format) => { const e = prochainsEvenements().find(x => x.cle === cleEvt); return e && actionEvenement(e, format); },
         actionParcours: parcours => (agent.actions || []).find(x => x.parcours === parcours),
