@@ -81,7 +81,7 @@
                     <ul class="evenements-liste" id="evenements-liste"></ul>
                     <div class="evt-actions">
                         <button class="btn-small" id="evt-tous" type="button" hidden>Voir tous les événements</button>
-                        <button class="btn-small" id="evt-locaux" type="button">📍 Ajouter des événements locaux</button>
+                        <button class="btn-small" id="evt-locaux" type="button">📍 Ajouter un événement local</button>
                     </div>
                 </div>
             </div>
@@ -224,21 +224,37 @@
     <p class="chat-note">Réponses générées par une intelligence artificielle.</p>
 </section>
 
-<!-- Événements locaux : recherche par l'IA selon la commune de l'agence -->
+<!-- Événements locaux : ajoutés à la main par l'agence (carnaval, ducasse, braderie…) -->
 <dialog class="dlg dlg-evenements" id="dlg-evenements" aria-labelledby="dlg-evenements-titre">
-    <form method="dialog" id="form-evenements">
-        <h2 id="dlg-evenements-titre">📍 Événements locaux</h2>
-        <p class="hint">Carnaval, ducasse, braderie, festival, marché de Noël… L'IA cherche sur le web les événements de votre commune et des environs pour les 12 prochains mois.</p>
-        <label for="evt-lieu">Où se trouve votre agence ?</label>
-        <div class="evt-recherche">
-            <input id="evt-lieu" type="text" maxlength="80" placeholder="Ex. : Tournai" autocomplete="address-level2"/>
-            <button class="btn" id="evt-chercher" type="button">Chercher</button>
+    <form method="dialog" id="form-evenements" novalidate>
+        <h2 id="dlg-evenements-titre">📍 Ajouter un événement local</h2>
+        <p class="hint">Carnaval, ducasse, braderie, festival, marché de Noël… Ajoutez un événement de votre commune : il apparaîtra dans la liste, et l'agent pourra préparer une photo ou une vidéo aux couleurs de l'événement.</p>
+        <div class="evt-champs">
+            <label class="evt-champ-nom">Nom de l'événement
+                <input id="evt-nom" type="text" maxlength="80" placeholder="Ex. : Carnaval de Tournai" required/></label>
+            <label>Date
+                <input id="evt-date" type="date" required/></label>
+            <label>Icône
+                <select id="evt-icone">
+                    <option value="📍">📍 Autre</option>
+                    <option value="🎭">🎭 Carnaval</option>
+                    <option value="🎡">🎡 Ducasse, kermesse</option>
+                    <option value="🛍️">🛍️ Braderie, brocante</option>
+                    <option value="🎶">🎶 Concert, festival</option>
+                    <option value="🎄">🎄 Marché de Noël</option>
+                    <option value="🎉">🎉 Fête de la ville, de quartier</option>
+                    <option value="🍺">🍺 Fête de la bière, gastronomie</option>
+                    <option value="🏃">🏃 Course, événement sportif</option>
+                    <option value="🎆">🎆 Feu d'artifice</option>
+                    <option value="🎨">🎨 Exposition, culture</option>
+                </select></label>
+            <label class="evt-champ-large">Description (facultatif)
+                <input id="evt-description" type="text" maxlength="200" placeholder="Ex. : cortège et bal dans le centre-ville"/></label>
         </div>
         <p class="evt-etat" id="evt-etat" aria-live="polite"></p>
-        <ul class="evt-resultats" id="evt-resultats"></ul>
         <div class="dlg-actions">
             <button class="btn-small" value="annuler" type="submit" formnovalidate>Fermer</button>
-            <button class="btn" id="evt-ajouter" type="button" disabled>Ajouter</button>
+            <button class="btn" id="evt-ajouter" type="button">Ajouter l'événement</button>
         </div>
     </form>
 </dialog>
