@@ -75,6 +75,9 @@ async function init() {
     if (compte.role === 'admin' && !vue) installerCloche();
     if (vue) {
         bandeauVue(compte, vue);
+        // Admin qui regarde l'espace d'une agence : le retour mène à l'admin, pas au site
+        const retour = document.querySelector('main > .back');
+        if (retour) { retour.textContent = '← Retour à l\'admin'; retour.href = 'admin.html' + (APERCU ? '?apercu=admin' : ''); }
         // Journal admin : consultation de l'espace d'une agence (une fois par onglet et par agence)
         try { if (!sessionStorage.getItem('euphoria-vue-' + compte.email)) { sessionStorage.setItem('euphoria-vue-' + compte.email, '1'); journaliser('vue_espace', compte.email, compte.agence || ''); } } catch { /* rien */ }
     }
