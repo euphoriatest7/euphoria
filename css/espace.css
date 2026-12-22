@@ -141,9 +141,21 @@ a { color: var(--sky); }
 .switch.on { background: var(--green); }
 .switch.on::after { transform: translateX(20px); }
 .switch:disabled { opacity: .45; cursor: not-allowed; }
-.link-danger { background: none; border: 0; cursor: pointer; color: #fca5a5; font: 600 14px 'Inter', sans-serif; }
-.link-danger:hover { text-decoration: underline; }
-.link-danger:disabled { opacity: .35; cursor: not-allowed; text-decoration: none; }
+/* Actions secondaires : même petit bouton arrondi partout (rouge pour supprimer / retirer) */
+.btn-lien, .link-danger {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; cursor: pointer;
+    font: 600 13px 'Inter', sans-serif; color: #e2e8f0; text-decoration: none; white-space: nowrap;
+    background: rgba(255, 255, 255, .06); border: 1px solid var(--line); transition: background .2s;
+}
+.btn-lien:hover, .link-danger:hover { background: rgba(255, 255, 255, .14); }
+.link-danger { color: #fca5a5; border-color: rgba(248, 113, 113, .35); }
+.link-danger:hover { background: rgba(248, 113, 113, .14); }
+.btn-lien:disabled, .link-danger:disabled { opacity: .35; cursor: not-allowed; }
+.btn-lien[hidden], .link-danger[hidden] { display: none; }
+/* Dans les tableaux : boutons plus compacts, et le texte peut passer à la ligne pour ne pas élargir le tableau */
+.table .btn-lien, .table .link-danger, .table td.actions .btn-small { padding: 5px 11px; font-size: 12.5px; white-space: normal; }
+.table .btn-invit { white-space: nowrap; }
+a.btn-small, a.btn-lien, a.link-danger { text-decoration: none; }   /* un lien en forme de bouton ne se souligne pas */
 
 /* Notification */
 .toast {
@@ -776,7 +788,7 @@ body.historique-ouvert .historique-ouvrir { display: none; }
 .evt-replier:focus-visible { outline: 2px solid #60a5fa; outline-offset: 4px; border-radius: 6px; }
 .evt-prochain { display: none; font-size: 13px; font-weight: 500; color: #94a3b8; }
 .evenements.replie .evt-prochain { display: inline; }
-.evt-chevron { margin-left: auto; font-size: 20px; line-height: 1; transition: transform .2s; color: #cbd5e1; }
+.evt-chevron { margin-left: auto; font-size: 14px; line-height: 1; transition: transform .2s; color: #cbd5e1; }
 .evenements.replie .evt-chevron { transform: rotate(-90deg); }
 .evenements-corps { margin-top: 4px; }
 .evenements-corps[hidden] { display: none; }
@@ -806,7 +818,7 @@ body.historique-ouvert .historique-ouvrir { display: none; }
 .mfa-code { align-self: center; width: 200px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(2, 6, 23, .5); color: #fff; font: 700 26px ui-monospace, Consolas, monospace; letter-spacing: 8px; text-align: center; }
 .mfa-code:focus { outline: 2px solid #60a5fa; outline-offset: 2px; }
 .mfa-etape .btn { width: 100%; justify-content: center; }
-.btn-lien { border: 0; background: none; color: #94a3b8; font: 14px 'Inter', sans-serif; cursor: pointer; text-decoration: underline; align-self: center; }
+.btn-lien { align-self: center; }
 .login-ok { margin-top: 14px; padding: 10px 14px; border-radius: 10px; font-size: 14px; color: #bbf7d0; background: rgba(34, 197, 94, .12); border: 1px solid rgba(34, 197, 94, .35); }
 
 /* Admin : synthèse, activité, sécurité, formules */
@@ -821,7 +833,7 @@ body.historique-ouvert .historique-ouvrir { display: none; }
 .table td.activite div { font-size: 13.5px; white-space: nowrap; }
 .table td.activite small { display: block; font-size: 12px; margin-top: 2px; }
 .table td.securite { white-space: nowrap; }
-.table td.securite .btn-lien { display: block; margin-top: 4px; font-size: 12.5px; }
+.table td.securite .btn-lien { margin-top: 6px; padding: 4px 10px; font-size: 12px; }
 .pill-ok { background: rgba(34, 197, 94, .14); color: #86efac; }
 .pill-attente { background: rgba(251, 191, 36, .14); color: #fde68a; }
 .pill-formule { background: rgba(167, 139, 250, .16); color: #c4b5fd; margin-bottom: 4px; }
@@ -1057,7 +1069,7 @@ body.vue-admin #conv-panel .conv-form, body.vue-admin .conv-choix { opacity: .5;
 #form-doc .doc-ajout { display: grid; gap: 10px; }
 #form-doc label { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; font-weight: 600; color: #cbd5e1; }
 #form-doc input, #form-doc select { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(2,6,23,.5); color: #fff; font: 14px 'Inter', sans-serif; color-scheme: dark; }
-#form-doc select option { color: #0f172a; }
+#form-doc select option { color: #e2e8f0; background: #0f172a; }   /* liste en thème sombre (color-scheme: dark) : texte clair */
 #form-doc .dlg-ligne { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .doc-ajout:disabled { opacity: .45; }
 #gdoc-liste .doc .link-danger { font-size: 13px; margin-left: 4px; }
@@ -1182,7 +1194,9 @@ a#cloche-tout { text-align: center; }
 tr.ligne-membre td:first-child { padding-left: 28px; position: relative; }
 tr.ligne-membre td:first-child::before { content: '↳'; position: absolute; left: 10px; color: #64748b; }
 tr.ligne-membre { background: rgba(99, 102, 241, .04); }
-.membre-tag { display: block; font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+.membre-tag { display: block; font-size: 11.5px; color: #94a3b8; margin-top: 2px; overflow-wrap: anywhere; }
+.membre-tag[hidden] { display: none; }
+.membres-toggle { margin: 6px 0 0 10px; padding: 3px 10px; font-size: 12px; }
 .fiche-utilisateurs { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
 .fiche-utilisateurs li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .fiche-utilisateurs li > span { flex: 1 1 260px; }

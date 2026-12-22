@@ -46,13 +46,10 @@
 
     <main>
         <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
-        <section class="welcome agent-head">
-            <span class="tile-icon agent-icon" id="agent-icon" aria-hidden="true">🤖</span>
-            <div>
-                <p class="eyebrow">Espace client · Agent</p>
-                <h1 id="agent-nom">Agent</h1>
-                <p class="lead" id="agent-intro"></p>
-            </div>
+        <section class="welcome">
+            <p class="eyebrow">Espace client</p>
+            <h1><span id="agent-icon" aria-hidden="true">🤖</span> <span id="agent-nom">Agent</span></h1>
+            <p class="lead" id="agent-intro"></p>
         </section>
 
         <p class="apercu-note" id="apercu-note" hidden></p>
@@ -77,7 +74,7 @@
             <div class="actions-grid" id="actions-grid"></div>
             <div class="evenements" id="evenements" hidden>
                 <h3><button class="evt-replier" id="evt-replier" type="button" aria-expanded="true" aria-controls="evenements-corps">
-                    <span>📅 Événements à venir</span><span class="evt-prochain" id="evt-prochain"></span><span class="evt-chevron" aria-hidden="true">⌄</span>
+                    <span>📅 Événements à venir</span><span class="evt-prochain" id="evt-prochain"></span><span class="evt-chevron" aria-hidden="true">▾</span>
                 </button></h3>
                 <div class="evenements-corps" id="evenements-corps">
                     <p class="hint">Envoyez une photo du bien : l'agent l'habille aux couleurs de l'événement (photo ou vidéo).</p>

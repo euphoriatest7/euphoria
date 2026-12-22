@@ -47,12 +47,19 @@ function cellule(tr, texte, cls) {
     return td;
 }
 
+/* Comptes : une ligne par agence (nom, pas d'e-mail). Ses utilisateurs supplémentaires sont repliés sous
+   « 👥 N utilisateurs » et ne s'affichent (avec leur e-mail) qu'une fois la liste dépliée, ou pendant une recherche. */
+const groupesOuverts = new Set();
+function basculerGroupe(email) {
+    if (groupesOuverts.has(email)) groupesOuverts.delete(email); else groupesOuverts.add(email);
+    filtrerComptes();
+}
 async function afficher() {
     const tbody = $('comptes');
-    tbody.innerHTML = '<tr><td colspan="8" class="muted">Chargement…</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">Chargement…</td></tr>';
     let liste;
     try { liste = await listerComptes(); }
-    catch (e) { console.error(e); tbody.innerHTML = '<tr><td colspan="8" class="err">Impossible de charger les comptes (vérifiez les règles Firestore).</td></tr>'; return; }
+    catch (e) { console.error(e); tbody.innerHTML = '<tr><td colspan="7" class="err">Impossible de charger les comptes (vérifiez les règles Firestore).</td></tr>'; return; }
     comptesCache = liste;
     {   // chaque compte principal est suivi de ses utilisateurs supplémentaires
         const principaux = liste.filter(c => !c.rattache);
@@ -65,7 +72,7 @@ async function afficher() {
     remplirAgencesDocs();
     tbody.innerHTML = '';
     $('count').textContent = liste.length + ' compte' + (liste.length > 1 ? 's' : '');
-    if (!liste.length) { tbody.innerHTML = '<tr><td colspan="8" class="muted">Aucun compte pour l\'instant.</td></tr>'; afficherStats([], {}); return; }
+    if (!liste.length) { tbody.innerHTML = '<tr><td colspan="7" class="muted">Aucun compte pour l\'instant.</td></tr>'; afficherStats([], {}); return; }
     const activites = {};
     const chargements = [];
     liste.forEach(c => {
@@ -75,14 +82,14 @@ async function afficher() {
         const membres = liste.filter(m => m.rattache === c.email);
         if (c.rattache) tr.classList.add('ligne-membre');
         tr._compte = c;
-        cellule(tr, c.email, 'mail').dataset.label = 'E-mail';
         const ce = cellule(tr, '');
         ce.dataset.label = 'Agence';
         const bf = document.createElement('button');
         bf.type = 'button';
         bf.className = 'nom-agence';      // au clavier ; à la souris, toute la ligne est cliquable
-        bf.textContent = c.agence || '—';
-        bf.title = 'Ouvrir la fiche de ' + (c.agence || c.email);
+        // Utilisateur supplémentaire : on montre son e-mail (seul moyen de le reconnaître), sinon le nom de l'agence.
+        bf.textContent = c.rattache ? c.email : c.agence || c.email;
+        bf.title = 'Ouvrir la fiche de ' + ((principal || c).agence || c.email) + ' · ' + c.email;
         bf.addEventListener('click', () => ouvrirFiche(principal || c));
         ce.appendChild(bf);
         tr.classList.add('ligne-cliquable');
@@ -92,7 +99,21 @@ async function afficher() {
             ouvrirFiche(principal || c);
         });
         if (c.rattache) ce.insertAdjacentHTML('beforeend', '<small class="membre-tag">👤 utilisateur supplémentaire</small>');
-        else if (membres.length) ce.insertAdjacentHTML('beforeend', '<small class="membre-tag">👥 ' + (membres.length + 1) + ' utilisateurs</small>');
+        else if (c.role === 'admin') ce.insertAdjacentHTML('beforeend', '<small class="membre-tag">' + echapper(c.email) + '</small>');   // plusieurs admins « EuphorIA » : l'e-mail les distingue
+        else if (membres.length) {
+            // E-mail du compte principal : visible seulement quand la liste est dépliée
+            ce.insertAdjacentHTML('beforeend', '<small class="membre-tag email-principal" hidden>👤 ' + echapper(c.email) + ' · principal</small>');
+            const t = document.createElement('button');
+            t.type = 'button';
+            t.className = 'btn-lien membres-toggle';
+            t.dataset.groupe = c.email;
+            t.setAttribute('aria-expanded', 'false');
+            t.textContent = '👥 ' + (membres.length + 1) + ' ▾';
+            t.setAttribute('aria-label', (membres.length + 1) + ' utilisateurs : afficher ou masquer la liste');
+            t.title = (membres.length + 1) + ' utilisateurs';
+            t.addEventListener('click', () => basculerGroupe(c.email));
+            ce.appendChild(t);
+        }
         const r = cellule(tr, '');
         r.dataset.label = 'Rôle';
         if (soi) {
@@ -120,7 +141,7 @@ async function afficher() {
 
         const ag = cellule(tr, '', 'agents-cell');
         ag.dataset.label = 'Agents';
-        if (c.rattache) ag.innerHTML = '<small class="muted">Même contrat que le compte principal' + (principal ? '<br>' + echapper(principal.email) : ' (introuvable)') + '</small>';
+        if (c.rattache) ag.innerHTML = '<small class="muted">Même contrat que l\'agence' + (principal ? ' ' + echapper(principal.agence || principal.email) : ' (compte principal introuvable)') + '</small>';
         else afficherAgentsCompte(ag, c);
 
         // Activité et sécurité : chargées ensuite (une lecture par compte)
@@ -310,15 +331,25 @@ function filtrerComptes() {
         const ok = (!q || q.split(/\s+/).every(m => texte.includes(m) || texte.replace(/\s/g, '').includes(m)))
             && correspondFiltre(c, filtre)
             && (!formule || (formule === '-' ? c.role !== 'admin' && !c.formule : c.formule && c.formule.id === formule));
-        tr.hidden = !ok;
-        if (ok) n++;
+        // Utilisateur supplémentaire : caché tant que la liste de son agence est repliée (sauf pendant une recherche)
+        const visible = ok && (!c.rattache || !!q || groupesOuverts.has(c.rattache));
+        tr.hidden = !visible;
+        if (visible) n++;
+        const ouvert = !!q || groupesOuverts.has(c.email);
+        const t = tr.querySelector('.membres-toggle');
+        if (t) {
+            t.setAttribute('aria-expanded', String(ouvert));
+            t.textContent = t.textContent.replace(/[▾▴]$/, ouvert ? '▴' : '▾');
+        }
+        const em = tr.querySelector('.email-principal');
+        if (em) em.hidden = !ouvert;
     });
     const actif = !!(q || filtre || formule);
     $('comptes-effacer').hidden = !actif;
     $('comptes-resultat').textContent = actif ? n + ' / ' + lignes.length + ' compte' + (lignes.length > 1 ? 's' : '') : '';
     let vide = $('comptes').querySelector('.ligne-vide');
     if (actif && !n && lignes.length) {
-        if (!vide) { vide = document.createElement('tr'); vide.className = 'ligne-vide'; vide.innerHTML = '<td colspan="8" class="muted">Aucun compte ne correspond à cette recherche.</td>'; $('comptes').appendChild(vide); }
+        if (!vide) { vide = document.createElement('tr'); vide.className = 'ligne-vide'; vide.innerHTML = '<td colspan="7" class="muted">Aucun compte ne correspond à cette recherche.</td>'; $('comptes').appendChild(vide); }
     } else if (vide) vide.remove();
 }
 function remplirFiltreFormules() {
@@ -1244,7 +1275,7 @@ function boutonInvitation(c) {
     b.className = 'btn-lien btn-invit';
     const maj = () => {
         const inv = (comptesCache.find(x => x.email === c.email) || c).invitation;
-        b.textContent = inv ? '✉️ Renvoyer (invité le ' + new Date(inv.envoyeeLe).toLocaleDateString('fr-BE') + ')' : '✉️ Envoyer l\'invitation';
+        b.textContent = inv ? '✉️ Renvoyer l\'invitation' : '✉️ Inviter';   // libellé court (la date est dans l'infobulle) : le tableau ne déborde pas
         b.title = inv ? 'Dernière invitation : ' + new Date(inv.envoyeeLe).toLocaleString('fr-BE') + ' par ' + inv.par : 'Envoyer le lien de connexion et les étapes à ' + c.email;
     };
     maj();
@@ -1388,7 +1419,7 @@ async function ouvrirFiche(c) {
     sesDemandes.slice(0, 5).forEach(d => {
         const li = document.createElement('li');
         const s = STATUTS_DEMANDE[d.statut] || {};
-        li.innerHTML = '<button type="button" class="btn-lien"></button> <small class="muted"></small>';
+        li.innerHTML = '<button type="button" class="lien-fiche"></button> <small class="muted"></small>';
         li.querySelector('button').textContent = ((TYPES_DEMANDE[d.type] || {}).icone || '') + ' ' + (d.sujet || '(sans sujet)');
         li.querySelector('small').textContent = (s.icone || '') + ' ' + (s.nom || d.statut) + ' · ' + dateHeure(d.cree);
         li.querySelector('button').addEventListener('click', () => { $('dlg-fiche').close(); ouvrirDemande(d); });

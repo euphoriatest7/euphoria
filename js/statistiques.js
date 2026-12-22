@@ -243,6 +243,7 @@ async function init() {
     const s = await ouvrirPage();
     if (s.compte.role === 'admin' && !s.vue) {
         modeAdmin = true;
+        document.querySelector('.welcome .eyebrow').textContent = 'Espace admin';
         try { agences = (await listerComptes()).filter(c => c.role !== 'admin' && !c.rattache); } catch (e) { console.error(e); agences = []; }
         const sel = $('stats-agence');
         sel.innerHTML = '<option value="' + TOUTES + '">🏢 Toutes les agences (' + agences.length + ')</option>';
