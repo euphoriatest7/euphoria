@@ -2142,15 +2142,16 @@ async function erreurN8n(r) {
 async function choixAgentTest() {
     const cleTest = 'euphoria-test-agent-' + cle;
     const defaut = agent.webhookUrl;
-    let choix = 'defaut';
-    try { choix = sessionStorage.getItem(cleTest) || 'defaut'; } catch { /* rien */ }
+    // Par défaut, l'admin teste en simulation : rien ne part vers n8n ni sur les réseaux tant qu'il ne choisit pas un vrai workflow.
+    let choix = 'simulation';
+    try { choix = sessionStorage.getItem(cleTest) || 'simulation'; } catch { /* rien */ }
     let comptes = [];
     try { comptes = await listerComptes(); } catch (e) { console.warn('Comptes indisponibles :', e.message); }
     const agences = comptes.filter(c => c.role !== 'admin' && !c.rattache && /^https:\/\//.test(String(((c.agents || {})[cle] || {}).webhook || '').trim()));
     if (choix === 'simulation') agent.webhookUrl = '';
     else if (choix !== 'defaut') {
         const c = agences.find(x => x.email === choix);
-        if (c) agent.webhookUrl = c.agents[cle].webhook.trim(); else choix = 'defaut';
+        if (c) agent.webhookUrl = c.agents[cle].webhook.trim(); else { choix = 'simulation'; agent.webhookUrl = ''; }   // agence introuvable : retour à la simulation
     }
     const fin = u => u ? '…' + u.replace(/^https:\/\/[^/]+/, '').slice(-28) : '';
     const box = document.createElement('div');
