@@ -186,11 +186,11 @@ async function afficher() {
         sw.setAttribute('aria-checked', String(c.actif !== false));
         sw.setAttribute('aria-label', 'Accès de ' + c.email);
         sw.disabled = soi;
-        sw.title = soi ? 'Vous ne pouvez pas désactiver votre propre compte' : '';
+        sw.title = soi ? 'Vous ne pouvez pas désactiver votre propre compte' : c.actif === false && !isNaN(dateSuspension(c)) ? 'Accès suspendu depuis le ' + new Date(dateSuspension(c)).toLocaleDateString('fr-BE') : '';
         sw.addEventListener('click', async () => {
             sw.disabled = true;
             try {
-                await enregistrerCompte({ ...c, actif: c.actif === false });
+                await enregistrerCompte({ ...c, actif: c.actif === false, suspenduLe: c.actif === false ? undefined : new Date().toISOString() });
                 const n = membres.length ? await synchroniserMembres(c.email) : 0;
                 toast((c.actif === false ? 'Accès activé' : 'Accès suspendu') + (n ? ' (et pour ses ' + n + ' utilisateur(s))' : '') + '.'); journaliserEtRecharger('acces', c.email, c.actif === false ? 'Accès activé' : 'Accès suspendu'); }
             catch (e) { console.error(e); toast('Modification refusée.', 'err'); }
@@ -227,11 +227,35 @@ async function afficher() {
     });
     activitesCache = activites;
     afficherStats(liste, activites);
+    alerterSuspendus(liste);
     remplirFiltreFormules();
     filtrerComptes();
     afficherEcheances();
     Promise.all(chargements).then(() => { afficherStats(liste, activites); filtrerComptes(); });
     chargerCoordonnees();
+}
+
+/* ---------- Comptes suspendus depuis 30 jours ou plus (et toujours pas supprimés) ---------- */
+// Date de suspension ; pour un compte suspendu avant l'ajout de ce champ : dernière modification du compte
+function dateSuspension(c) {
+    if (c.suspenduLe) return Date.parse(c.suspenduLe);
+    const m = c.misAJourLe;
+    return m && typeof m.toDate === 'function' ? m.toDate().getTime() : NaN;
+}
+const suspenduDepuis30 = c => c.actif === false && dateSuspension(c) <= Date.now() - 30 * 864e5;
+/** Comptes à traiter : un utilisateur suspendu avec son agence n'est compté qu'une fois (via l'agence). */
+function suspendusAnciens(liste) {
+    return liste.filter(c => suspenduDepuis30(c) && !(c.rattache && liste.some(p => p.email === c.rattache && suspenduDepuis30(p))));
+}
+let suspendusAlertes = false;
+/** Notification à l'ouverture de l'admin (une fois par chargement de page). */
+function alerterSuspendus(liste) {
+    if (suspendusAlertes) return;
+    suspendusAlertes = true;
+    const l = suspendusAnciens(liste);
+    if (!l.length) return;
+    const noms = l.slice(0, 3).map(c => c.agence || c.email).join(', ') + (l.length > 3 ? '…' : '');
+    toast('🗑️ ' + l.length + ' compte(s) suspendu(s) depuis plus de 30 jours et toujours pas supprimé(s) : ' + noms + '. Cliquez sur la tuile « suspendus depuis 30 j » pour les voir.', 'err', 12000);
 }
 
 /** Bandeau de synthèse au-dessus du tableau. */
@@ -249,12 +273,14 @@ function afficherStats(liste, activites) {
     // agence inactive = aucun de ses utilisateurs ne s'est connecté depuis 30 jours
     const recent = e => activites[e] && Date.parse(activites[e].derniereConnexion) > Date.now() - 30 * 864e5;
     const inactives = actives.filter(c => activites[c.email] && ![c.email, ...liste.filter(m => m.rattache === c.email).map(m => m.email)].some(recent)).length;
+    const anciens = suspendusAnciens(liste).length;
     const mensuel = actives.reduce((t, c) => t + (c.formule ? Number(c.formule.prix) || 0 : 0), 0);
     const tuiles = [
         ['🏢', actives.length + ' / ' + agences.length, 'agences actives', '', 'agences'],
         ['💶', euros(mensuel), 'par mois (formules)', '', ''],
         ['⏰', bientot, 'contrat(s) finissant sous 30 j', bientot ? 'alerte' : '', 'bientot'],
         ['⛔', expires, 'contrat(s) expiré(s)', expires ? 'danger' : '', 'expire'],
+        ['🗑️', anciens, 'compte(s) suspendu(s) depuis 30 j', anciens ? 'danger' : '', 'suspendus30'],
         ['🔐', charges ? sans2fa : '…', 'sans double authentification', charges && sans2fa ? 'alerte' : '', 'sans2fa'],
         ['💤', charges ? inactives : '…', 'agence(s) sans connexion depuis 30 j', charges && inactives ? 'alerte' : '', 'inactif'],
         ['🚨', erreursAgents.filter(e => !e.vu).length, 'erreur(s) d\'agent non vue(s)', erreursAgents.some(e => !e.vu) ? 'danger' : '', '#erreurs'],
@@ -314,6 +340,7 @@ function correspondFiltre(c, filtre) {
         case 'agences': return c.role !== 'admin' && !c.rattache;
         case 'admins': return c.role === 'admin';
         case 'suspendus': return c.actif === false;
+        case 'suspendus30': return suspenduDepuis30(c);
         case 'bientot': case 'expire': case 'sans-agent': return c.actif !== false && etatContrat(c) === filtre;
         case 'sans2fa': return c.actif !== false && !!a && !a.doubleAuth;
         case 'inactif': return c.actif !== false && !!a && !(Date.parse(a.derniereConnexion) > Date.now() - 30 * 864e5);
@@ -852,7 +879,7 @@ async function synchroniserMembres(emailPrincipal) {
     const p = tous.find(c => c.email === emailPrincipal);
     if (!p) return 0;
     const membres = tous.filter(c => c.rattache === emailPrincipal);
-    await Promise.all(membres.map(m => enregistrerCompte({ ...m, agence: p.agence, actif: p.actif !== false, agents: p.agents || {}, formule: p.formule || null })));
+    await Promise.all(membres.map(m => enregistrerCompte({ ...m, agence: p.agence, actif: p.actif !== false, suspenduLe: p.actif === false ? (p.suspenduLe || new Date().toISOString()) : undefined, agents: p.agents || {}, formule: p.formule || null })));
     return membres.length;
 }
 /** Fenêtre « Ajouter un compte » ; rattache = e-mail de l'agence pour ajouter directement un utilisateur. */
@@ -1853,8 +1880,24 @@ function afficherAgentsCompte(td, c) {
     const box = document.createElement('div');
     box.className = 'agents-chips';
     if (c.role === 'admin') {
+        // Un admin a accès à tous les agents ; on montre quand même son workflow de test s'il en a un
         box.innerHTML = '<span class="muted">Tous (admin)</span>';
+        CATALOGUE.filter(a => /^https:\/\//.test(String(((c.agents || {})[a.cle] || {}).webhook || ''))).forEach(a => {
+            const chip = document.createElement('span');
+            chip.className = 'agent-chip';
+            chip.textContent = '🔗 ' + a.icone + ' ' + a.nom.replace(/^Agent (.)/, (_, l) => l.toUpperCase()) + ' · workflow propre';
+            chip.title = 'Choisissable dans « Agent utilisé pour les tests » sur la page de l\'agent';
+            box.appendChild(chip);
+        });
         td.appendChild(box);
+        const g = document.createElement('button');
+        g.type = 'button';
+        g.className = 'btn-small btn-agents';
+        g.textContent = 'Gérer';
+        g.title = 'Régler le workflow de test de ce compte admin';
+        g.setAttribute('aria-label', 'Gérer les agents de ' + c.email);
+        g.addEventListener('click', () => ouvrirAgents(c));
+        td.appendChild(g);
         return;
     }
     if (c.formule && c.formule.nom) {

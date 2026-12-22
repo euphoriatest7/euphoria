@@ -46,7 +46,7 @@ const apercu = {
         { email: 'jeremie@euphor-ia.be', agence: 'EuphorIA', role: 'admin', actif: true },
         { email: 'contact@agence-exemple.be', agence: 'Agence Exemple', role: 'agence', actif: true, agents: { reseaux: { actif: true, fin: '2027-01-05' } }, formule: { id: 'essentiel', nom: 'Essentiel', prix: 149, debut: '2026-01-05' } },
         { email: 'marc@agence-exemple.be', agence: 'Agence Exemple', role: 'agence', actif: true, rattache: 'contact@agence-exemple.be', agents: { reseaux: { actif: true, fin: '2027-01-05' } }, formule: { id: 'essentiel', nom: 'Essentiel', prix: 149, debut: '2026-01-05' } },
-        { email: 'info@immo-demo.be', agence: 'Immo Démo', role: 'agence', actif: false, agents: { reseaux: { actif: true, fin: '2026-11-30' }, email: { actif: true, fin: '2027-06-30' } } }
+        { email: 'info@immo-demo.be', agence: 'Immo Démo', role: 'agence', actif: false, suspenduLe: new Date(Date.now() - 40 * 864e5).toISOString(), agents: { reseaux: { actif: true, fin: '2026-11-30' }, email: { actif: true, fin: '2027-06-30' } } }
     ]
 };
 function apercuUser() {
@@ -275,25 +275,59 @@ export async function listerComptes() {
     return snap.docs.map(d => ({ email: d.id, ...d.data() })).sort((a, b) => (a.agence || '').localeCompare(b.agence || '', 'fr'));
 }
 
-export async function enregistrerCompte({ email, agence, role, actif = true, agents, formule, rattache }) {
+export async function enregistrerCompte({ email, agence, role, actif = true, agents, formule, rattache, suspenduLe }) {
     email = email.trim().toLowerCase();
     const data = { agence: agence.trim(), role: role === 'admin' ? 'admin' : 'agence', actif: !!actif };
     if (agents !== undefined) data.agents = agents;      // sinon, les agents déjà enregistrés sont conservés
     if (formule !== undefined) data.formule = formule;   // { id, nom, prix, debut } ou null (contrat personnalisé)
     if (rattache !== undefined) data.rattache = rattache || null;   // e-mail du compte principal, ou null = compte principal
+    // Date de suspension de l'accès (alerte admin après 30 jours) ; effacée quand l'accès est réactivé
+    if (data.actif) data.suspenduLe = null; else if (suspenduLe) data.suspenduLe = suspenduLe;
     if (APERCU) {
         const i = apercu.comptes.findIndex(c => c.email === email);
         if (i >= 0) apercu.comptes[i] = { ...apercu.comptes[i], ...data }; else apercu.comptes.push({ email, ...data });
         if (data.rattache === null) delete apercu.comptes[i >= 0 ? i : apercu.comptes.length - 1].rattache;
+        if (data.suspenduLe === null) delete apercu.comptes[i >= 0 ? i : apercu.comptes.length - 1].suspenduLe;
         return;
     }
     const { db, S } = await firebase();
     if (data.rattache === null) data.rattache = S.deleteField();
+    if (data.suspenduLe === null) data.suspenduLe = S.deleteField();
     const { agents: listeAgents, ...reste } = data;
     const ref = S.doc(db, 'comptes', email);
     await S.setDoc(ref, { ...reste, misAJourLe: S.serverTimestamp() }, { merge: true });
     // updateDoc remplace le champ « agents » en entier (setDoc + merge garderait un agent retiré).
     if (listeAgents !== undefined) await S.updateDoc(ref, { agents: listeAgents });
+}
+
+/* ---------- Utilisateurs supplémentaires gérés par l'agence elle-même ----------
+   Le compte principal ajoute ou retire ses collègues ; ils sont rattachés à son agence et reçoivent
+   automatiquement son contrat (agents, formule). Les règles Firestore vérifient tout cela côté serveur. */
+export async function listerMembres(emailPrincipal) {
+    if (APERCU) return apercu.comptes.filter(c => c.rattache === emailPrincipal).map(c => ({ ...c }));
+    const { db, S } = await firebase();
+    const snap = await S.getDocs(S.query(S.collection(db, 'comptes'), S.where('rattache', '==', emailPrincipal)));
+    return snap.docs.map(d => ({ email: d.id, ...d.data() })).sort((a, b) => a.email.localeCompare(b.email));
+}
+export async function ajouterMembre(principal, email) {
+    if (lectureSeule()) throw erreurCode('lecture-seule');
+    email = String(email || '').trim().toLowerCase();
+    const data = { agence: principal.agence || '', role: 'agence', actif: true, agents: principal.agents || {},
+        formule: principal.formule || null, rattache: principal.email, ajoutePar: principal.email };
+    if (APERCU) {
+        if (apercu.comptes.some(c => c.email === email)) throw erreurCode('deja-inscrit');
+        apercu.comptes.push({ email, ...data });
+        return;
+    }
+    const { db, S } = await firebase();
+    // setDoc sans fusion : si l'adresse a déjà un accès, c'est une modification → refusée par les règles
+    await S.setDoc(S.doc(db, 'comptes', email), { ...data, misAJourLe: S.serverTimestamp() });
+}
+export async function retirerMembre(principal, email) {
+    if (lectureSeule()) throw erreurCode('lecture-seule');
+    if (APERCU) { apercu.comptes = apercu.comptes.filter(c => !(c.email === email && c.rattache === principal.email)); return; }
+    const { db, S } = await firebase();
+    await S.deleteDoc(S.doc(db, 'comptes', email));
 }
 
 /** Admin : garde la trace de la dernière invitation envoyée (comptes/{email}.invitation). */

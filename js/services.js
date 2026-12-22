@@ -561,6 +561,19 @@ export async function inviterCompte(email, message = '') {
     return info;
 }
 
+/* ---------- Agence : invitation d'un collègue ajouté par le compte principal (Google Apps Script) ----------
+   L'e-mail part de l'adresse EuphorIA ; le script vérifie (règles Firestore) que ce collègue est bien rattaché à l'agence. */
+export async function inviterMembre(email) {
+    refuserSiLecture();
+    if (APERCU) { await new Promise(r => setTimeout(r, 400)); return; }
+    if (!NOTIFICATIONS_URL) throw new Error('adresse du Google Apps Script manquante');
+    const r = await fetch(NOTIFICATIONS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'membre_inviter', email, idToken: await jetonId() }) });
+    let j = {};
+    try { j = await r.json(); } catch { throw new Error('réponse illisible du serveur d\'e-mails'); }
+    if (!j.ok) throw new Error(j.erreur || 'envoi refusé');
+}
+
 /* ---------- Admin : rappels de fin de contrat (Google Apps Script, chaque matin) ---------- */
 /** Dernier passage du script : config/rappels = { passage, envoyes, agences, prochains, actif }. */
 export async function etatRappels() {
