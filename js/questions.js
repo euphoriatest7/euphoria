@@ -103,7 +103,7 @@ function question(etat, d) {
             return { messages: ['✍️ Une précision pour l\'IA ? (ton du texte, points à mettre en avant, style des meubles…)', 'Écrivez-la, choisissez une proposition, ou répondez « Non, c\'est parfait ».'], choix: PRECISIONS, saisie: 'Votre précision (facultatif)', etat };
         case 'presentation_photos':
             return {
-                messages: ['📸 Ajoutez maintenant les photos du bien (bouton 📎) : de ' + PHOTOS_MIN + ' à ' + PHOTOS_MAX + ' photos, la première sert de couverture.\n\n✍️ Dans le même message, décrivez le bien : type, commune, surface, chambres, PEB, prix, points forts… L\'IA n\'utilise que ce que vous écrivez.'],
+                messages: ['📸 Ajoutez maintenant les photos du bien (bouton 📎) : de ' + PHOTOS_MIN + ' à ' + PHOTOS_MAX + ' photos. La première sera la première photo affichée sur la publication : vous pourrez changer l\'ordre avant l\'envoi.\n\n✍️ Dans le même message, décrivez le bien : type, commune, surface, chambres, PEB, prix, points forts… L\'IA n\'utilise que ce que vous écrivez.'],
                 fichier: 'images', saisie: 'Ex. : Villa 4 chambres à Tournai, 350 m², jardin, PEB B, 598 000 €', etat
             };
         case 'photos_format':

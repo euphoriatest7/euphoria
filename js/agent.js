@@ -1823,7 +1823,7 @@ async function chargerEvenementsLocaux(neuve = false) {
         const rep = await listeEvenements(neuve);
         evenementsLocaux = (rep.evenements || []).filter(e => e && e.nom && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ''))
             .map(e => ({ ...e, cle: 'local-' + String(e.cle || e.nom).toLowerCase().replace(/[^a-z0-9]+/g, '-'), cleServeur: e.cle, local: true, icone: e.icone || '📍' }));
-        if (rep.lieu) $('evt-lieu').value = rep.lieu;
+        if (rep.lieu) lieuAgence = rep.lieu;
         construireEvenements();
     } catch (e) {
         log('Événements locaux indisponibles : ' + e.message + '.', 'err');
@@ -1904,74 +1904,43 @@ async function retirerEvenementLocal(e) {
     } catch (err) { toast('Impossible de retirer cet événement.', 'err'); }
 }
 
-/* Fenêtre « Ajouter des événements locaux » : commune → recherche IA → cases à cocher → ajout. */
-let propositions = [];
+/* Fenêtre « Ajouter un événement local » : l'agence saisit elle-même l'événement (nom, date, icône).
+   Il est enregistré par n8n comme les autres (action « evenements_ajouter »). */
+let lieuAgence = '';
 function ouvrirEvenementsLocaux() {
     if (bloque()) return;
-    $('evt-resultats').innerHTML = '';
+    $('form-evenements').reset();
     $('evt-etat').textContent = '';
-    $('evt-ajouter').disabled = true;
-    try { if (!$('evt-lieu').value) $('evt-lieu').value = localStorage.getItem('euphoria-lieu') || ''; } catch { /* rien */ }
+    $('evt-ajouter').disabled = false;
+    const auj = new Date(), max = new Date();
+    max.setDate(max.getDate() + 366);
+    $('evt-date').min = dateIso(auj);
+    $('evt-date').max = dateIso(max);
     $('dlg-evenements').showModal();
-    $('evt-lieu').focus();
-}
-async function chercherEvenementsLocaux() {
-    const lieu = $('evt-lieu').value.trim();
-    if (lieu.length < 2) { $('evt-etat').textContent = 'Indiquez la commune de l\'agence.'; return; }
-    try { localStorage.setItem('euphoria-lieu', lieu); } catch { /* rien */ }
-    $('evt-chercher').disabled = true;
-    $('evt-ajouter').disabled = true;
-    $('evt-resultats').innerHTML = '';
-    $('evt-etat').textContent = '🔎 L\'IA cherche les événements autour de ' + lieu + '… (jusqu\'à une minute)';
-    log('Recherche d\'événements locaux autour de ' + lieu + '.');
-    try {
-        const rep = await appelEvenements('chercher', { lieu });
-        const deja = new Set([...(agent.evenements || []), ...evenementsLocaux].map(e => e.nom.toLowerCase()));
-        propositions = (rep.evenements || []).filter(e => e && e.nom && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && !deja.has(e.nom.toLowerCase()));
-        afficherPropositions();
-    } catch (e) {
-        $('evt-etat').textContent = '⚠️ La recherche n\'a pas abouti (' + e.message + '). Réessayez dans un instant.';
-    }
-    $('evt-chercher').disabled = false;
-}
-function afficherPropositions() {
-    const ul = $('evt-resultats');
-    ul.innerHTML = '';
-    if (!propositions.length) { $('evt-etat').textContent = 'Aucun nouvel événement trouvé. Essayez une commune voisine ou plus grande.'; return; }
-    $('evt-etat').textContent = propositions.length + ' événement(s) trouvé(s). Cochez ceux à ajouter :';
-    propositions.forEach((e, i) => {
-        const li = document.createElement('li');
-        li.className = 'evt-proposition';
-        li.innerHTML = '<label><input type="checkbox" checked/><span class="evt-icone" aria-hidden="true"></span><span class="evt-info"><strong></strong><small></small><em></em></span></label>';
-        li.querySelector('input').dataset.i = i;
-        li.querySelector('.evt-icone').textContent = e.icone || '📍';
-        li.querySelector('strong').textContent = e.nom;
-        const [a, m, j] = e.date.split('-').map(Number);
-        li.querySelector('small').textContent = new Date(a, m - 1, j).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        li.querySelector('em').textContent = e.description || '';
-        if (e.source) { const s = document.createElement('a'); s.href = e.source; s.target = '_blank'; s.rel = 'noopener'; s.textContent = 'Source'; li.querySelector('.evt-info').appendChild(s); }
-        li.querySelector('input').addEventListener('change', majBoutonAjouter);
-        ul.appendChild(li);
-    });
-    majBoutonAjouter();
-}
-function majBoutonAjouter() {
-    const n = $('evt-resultats').querySelectorAll('input:checked').length;
-    $('evt-ajouter').disabled = !n;
-    $('evt-ajouter').textContent = n ? 'Ajouter ' + n + ' événement' + (n > 1 ? 's' : '') : 'Ajouter';
+    $('evt-nom').focus();
 }
 async function ajouterEvenementsLocaux() {
-    const choisis = [...$('evt-resultats').querySelectorAll('input:checked')].map(c => propositions[Number(c.dataset.i)]);
-    if (!choisis.length) return;
+    const nom = $('evt-nom').value.trim().replace(/\s+/g, ' ');
+    const date = $('evt-date').value;
+    const etat = $('evt-etat');
+    if (nom.length < 3) { etat.textContent = '⚠️ Indiquez le nom de l\'événement.'; $('evt-nom').focus(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { etat.textContent = '⚠️ Choisissez la date de l\'événement.'; $('evt-date').focus(); return; }
+    if (date < $('evt-date').min || date > $('evt-date').max) { etat.textContent = '⚠️ La date doit être dans les 12 prochains mois.'; $('evt-date').focus(); return; }
+    const deja = [...(agent.evenements || []), ...evenementsLocaux].some(e => e.nom.toLowerCase() === nom.toLowerCase());
+    if (deja) { etat.textContent = '⚠️ « ' + nom + ' » est déjà dans vos événements.'; $('evt-nom').focus(); return; }
+    const slug = String(nom).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const evt = { cle: slug + '-' + date, nom, date, icone: $('evt-icone').value || '📍', description: $('evt-description').value.trim(),
+        souhait: 'vous souhaite une belle fête : ' + nom + ' !', voeux: '', source: '' };
     $('evt-ajouter').disabled = true;
+    etat.textContent = 'Enregistrement…';
     try {
-        await appelEvenements('ajouter', { lieu: $('evt-lieu').value.trim(), evenements: choisis });
+        await appelEvenements('ajouter', { lieu: lieuAgence, evenements: [evt] });
         $('dlg-evenements').close();
-        toast(choisis.length + ' événement' + (choisis.length > 1 ? 's' : '') + ' local' + (choisis.length > 1 ? 'aux ajoutés' : ' ajouté') + '.');
-        log('Événements locaux ajoutés : ' + choisis.map(e => e.nom).join(', ') + '.', 'ok');
+        toast('📍 « ' + nom + ' » ajouté à vos événements.');
+        log('Événement local ajouté : ' + nom + ' (' + date + ').', 'ok');
         await chargerEvenementsLocaux(true);
     } catch (e) {
-        $('evt-etat').textContent = '⚠️ Ajout impossible (' + e.message + ').';
+        etat.textContent = '⚠️ Ajout impossible (' + e.message + ').';
         $('evt-ajouter').disabled = false;
     }
 }
@@ -2079,7 +2048,7 @@ async function compresserPhoto(f, max = PHOTO_MAX) {
         URL.revokeObjectURL(url);
     }
 }
-const nomPhotos = n => '📸 ' + n + ' photo' + (n > 1 ? 's' : '') + (n < PHOTOS_MIN ? ' (encore ' + (PHOTOS_MIN - n) + ' minimum)' : '') + ' · la 1re sert de couverture';
+const nomPhotos = n => '📸 ' + n + ' photo' + (n > 1 ? 's' : '') + (n < PHOTOS_MIN ? ' (encore ' + (PHOTOS_MIN - n) + ' minimum)' : '') + ' · la 1re (⭐) sera la première photo affichée sur la publication';
 /** Présentation : les photos choisies s'ajoutent aux précédentes (de PHOTOS_MIN à PHOTOS_MAX). Plus légères (1280 px) : elles partent toutes ensemble. */
 async function choisirPhotosBien(fichiers) {
     const deja = conv.piece && conv.piece.photos ? conv.piece.photos : [];
@@ -2205,7 +2174,7 @@ function afficherPhotos(focus) {
         img.title = 'Glisser pour déplacer · cliquer pour agrandir';
         img.draggable = false;
         li.querySelector('.conv-photo-num').textContent = i === 0 ? '⭐ 1' : String(i + 1);
-        if (i === 0) li.title = 'Photo de couverture';
+        if (i === 0) li.title = 'Première photo affichée sur la publication';
         const [g, d, x] = li.querySelectorAll('button');
         g.disabled = i === 0; g.title = i === 1 ? 'Mettre en couverture' : 'Avancer'; g.setAttribute('aria-label', legende + ' : ' + g.title.toLowerCase());
         d.disabled = i === photos.length - 1; d.title = 'Reculer'; d.setAttribute('aria-label', legende + ' : reculer');
@@ -2439,8 +2408,7 @@ async function init() {
         construireActions();
         $('evt-tous').addEventListener('click', () => { tousLesEvenements = !tousLesEvenements; construireEvenements(); });
         $('evt-locaux').addEventListener('click', ouvrirEvenementsLocaux);
-        $('evt-chercher').addEventListener('click', chercherEvenementsLocaux);
-        $('evt-lieu').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); chercherEvenementsLocaux(); } });
+        $('evt-nom').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ajouterEvenementsLocaux(); } });
         $('evt-ajouter').addEventListener('click', ajouterEvenementsLocaux);
         chargerEvenementsLocaux();
         // Historique (barre de gauche)
