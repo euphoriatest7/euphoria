@@ -144,12 +144,20 @@ mark.a-completer {
     background: rgba(147, 197, 253, 0.10);
     color: inherit;
 }
-.legal-back {
+.legal-back, .legal-card a.legal-back {
     display: inline-block;
     margin-top: 36px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    opacity: .85;
 }
-.legal-back-haut {
+/* Même style que les liens « ← Retour » de l'espace client */
+.legal-back:hover, .legal-card a.legal-back:hover {
+    opacity: 1;
+    text-decoration: underline;
+}
+.legal-back-haut, .legal-card a.legal-back-haut {
     margin: 0 0 18px;
 }
 

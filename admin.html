@@ -4,7 +4,7 @@
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <meta name="robots" content="noindex, nofollow"/>
-    <title>Admin — Comptes | EuphorIA</title>
+    <title>Admin — Agences et accès | EuphorIA</title>
     <link rel="stylesheet" href="css/fonts.css"/>
     <link rel="stylesheet" href="css/espace.css"/>
     <link rel="stylesheet" href="css/legal.css"/>
@@ -523,7 +523,7 @@
 <!-- Créer / modifier une formule -->
 <dialog class="dlg" id="dlg-formule" aria-labelledby="dlg-formule-titre">
     <form method="dialog" id="form-formule">
-        <h2 id="dlg-formule-titre">Formule de contrat</h2>
+        <h2 id="dlg-formule-titre">📦 Formule de contrat</h2>
         <input type="hidden" name="id"/>
         <label>Nom <input name="nom" type="text" required maxlength="40" placeholder="Essentiel"/></label>
         <div class="dlg-ligne">
@@ -543,7 +543,7 @@
 <!-- Réinitialiser la double authentification -->
 <dialog class="dlg" id="dlg-2fa" aria-labelledby="dlg-2fa-titre">
     <form method="dialog">
-        <h2 id="dlg-2fa-titre">Réinitialiser la double authentification</h2>
+        <h2 id="dlg-2fa-titre">🔐 Réinitialiser la double authentification</h2>
         <p class="hint" id="dlg-2fa-pour"></p>
         <ol class="mfa-liste">
             <li>Ouvrez <a id="dlg-2fa-lien" href="https://console.firebase.google.com/project/euphoria-f9755/authentication/users" target="_blank" rel="noopener">Firebase → Authentication → Users</a>.</li>
@@ -563,7 +563,7 @@
     <form id="form-fiche">
         <div class="fiche-tete">
             <div>
-                <h2 id="fiche-titre">Fiche agence</h2>
+                <h2 id="fiche-titre">🏢 Fiche agence</h2>
                 <p class="hint"><span id="fiche-email"></span></p>
                 <div class="fiche-pills" id="fiche-pills"></div>
             </div>
@@ -613,7 +613,7 @@
 <!-- Agents inclus dans le contrat d'une agence -->
 <dialog class="dlg" id="dlg-agents" aria-labelledby="dlg-agents-titre">
     <form method="dialog" id="form-agents">
-        <h2 id="dlg-agents-titre">Agents du contrat</h2>
+        <h2 id="dlg-agents-titre">🤖 Agents du contrat</h2>
         <p class="hint" id="dlg-agents-pour"></p>
         <label class="agents-formule">Formule
             <select id="agents-formule"></select>
