@@ -75,7 +75,7 @@ function afficherKpis(act, prec) {
         ['🚀', fr(act.validees, 0), 'publications validées', fr(act.parJour, 2) + ' / jour · ' + fr(act.parSemaine, 1) + ' / semaine', ev],
         ['✅', fr(act.publiees, 0), 'publiées', act.programmees ? fr(act.programmees, 0) + ' programmée(s) en plus' : 'aucune programmée'],
         ['📝', fr(act.brouillons, 0), 'brouillons créés', 'non publiés pour l\'instant'],
-        ['✕', fr(act.rejetees, 0), 'rejetées', act.taux === null ? '' : 'taux de validation ' + Math.round(act.taux * 100) + ' %'],
+        ['❌', fr(act.rejetees, 0), 'rejetées', act.taux === null ? '' : 'taux de validation ' + Math.round(act.taux * 100) + ' %'],
         ['✏️', act.modifs === null ? '—' : fr(act.modifs, 1), 'modifications en moyenne', 'par publication validée'],
         ['⏱️', heuresLisibles(act.gagne), 'temps gagné (estimation)', act.validees ? '≈ ' + heuresLisibles(act.gagne / act.validees) + ' par publication · ' + heuresLisibles(act.gagne / jours * 7) + ' / semaine' : 'aucune publication validée', evT],
         ['💶', euros(act.gagne / 60 * taux()), 'valeur du temps gagné (brut)', 'à ' + euros(taux()) + ' brut / h' + (tauxPerso ? ' (votre taux)' : ' (salaire minimum du secteur)') + (jours === 30 ? '' : ' · ≈ ' + euros(act.gagne / 60 * taux() / jours * 30) + ' / mois'), evT, 'kpi-argent']

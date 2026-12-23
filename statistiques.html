@@ -4,7 +4,7 @@
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <meta name="robots" content="noindex, nofollow"/>
-    <title>Statistiques | EuphorIA</title>
+    <title>Mes statistiques | EuphorIA</title>
     <meta name="description" content="Statistiques de votre agence."/>
     <link rel="stylesheet" href="css/fonts.css"/>
     <link rel="stylesheet" href="css/espace.css"/>
@@ -24,7 +24,7 @@
         <a class="back" id="back" href="espace.html">← Retour à mon espace</a>
         <section class="welcome">
             <p class="eyebrow">Espace client</p>
-            <h1>📊 Vos statistiques</h1>
+            <h1>📊 Mes statistiques</h1>
             <p class="lead">Ce que vos agents ont produit, avec les moyennes sur la période choisie.</p>
         </section>
         <p class="apercu-note" id="apercu-note" hidden><strong>Mode aperçu</strong> — données fictives.</p>
@@ -55,7 +55,7 @@
                 <div class="taux-ligne">
                     <input id="taux-horaire" type="number" min="1" max="500" step="0.01" inputmode="decimal" placeholder="13,73"/>
                     <span>€ brut / heure</span>
-                    <button class="btn-small" type="submit" id="taux-ok">Enregistrer</button>
+                    <button class="btn" type="submit" id="taux-ok">Enregistrer</button>
                     <button class="btn-lien" type="button" id="taux-defaut" hidden>Revenir au salaire minimum</button>
                 </div>
             </form>
@@ -63,7 +63,7 @@
 
         <section class="card panel">
             <div class="panel-head">
-                <h2>Activité jour par jour</h2>
+                <h2>📅 Activité jour par jour</h2>
                 <span class="muted" id="activite-legende"></span>
             </div>
             <div class="graphe" id="graphe-activite" role="img" aria-label="Publications par jour"></div>
@@ -85,15 +85,15 @@
 
         <div class="stats-grille">
             <section class="card panel">
-                <h2>Par type de publication</h2>
+                <h2>🗂️ Par type de publication</h2>
                 <div class="barres" id="par-type"></div>
             </section>
             <section class="card panel">
-                <h2>Par réseau</h2>
+                <h2>🌐 Par réseau</h2>
                 <div class="barres" id="par-reseau"></div>
             </section>
             <section class="card panel">
-                <h2>Jour de la semaine</h2>
+                <h2>🗓️ Jour de la semaine</h2>
                 <div class="barres" id="par-jour"></div>
             </section>
         </div>
