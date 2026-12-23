@@ -2331,9 +2331,51 @@ function afficherPhotos(focus) {
         (b && !b.disabled ? b : box.querySelector('[data-i="' + focus.i + '"] img')).focus();
     }
 }
-async function choisirPhoto() {
-    if (conv.fichierAttendu === 'images') return choisirPhotosBien([...$('conv-fichier').files]);
-    const f = $('conv-fichier').files[0];
+/* Glisser-déposer des photos / vidéos depuis l'ordinateur (en plus du bouton 📎) : on peut lâcher le fichier n'importe où sur la page. */
+const avecFichiers = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+const depotPossible = () => !!conv.fichierAttendu && !conv.occupe && !$('conv-joindre').disabled && !(session && session.vue);
+function texteDepot() {
+    if (session && session.vue) return '🔒 Vue admin : lecture seule';
+    if (!conv.fichierAttendu) return 'Choisissez d\'abord un type de publication : je vous demanderai la photo au bon moment.';
+    if (conv.occupe || $('conv-joindre').disabled) return '⏳ Patientez, l\'agent travaille…';
+    return conv.fichierAttendu === 'video' ? '🎬 Déposez votre vidéo ici' : conv.fichierAttendu === 'images' ? '📸 Déposez les photos du bien ici' : '📎 Déposez votre photo ici';
+}
+function initDepotFichiers() {
+    let profondeur = 0;
+    const cacher = () => { profondeur = 0; $('conv-depot').hidden = true; };
+    document.addEventListener('dragenter', e => {
+        if (!avecFichiers(e)) return;
+        e.preventDefault();
+        if (profondeur++ === 0) {
+            if ($('conv-panel').hidden && depotPossible()) ouvrirChat();
+            $('conv-depot-texte').textContent = texteDepot();
+            $('conv-depot').classList.toggle('refus', !depotPossible());
+            $('conv-depot').hidden = $('conv-panel').hidden;
+        }
+    });
+    document.addEventListener('dragover', e => {
+        if (!avecFichiers(e)) return;
+        e.preventDefault();             // sinon le navigateur ouvre le fichier à la place de la page
+        e.dataTransfer.dropEffect = depotPossible() ? 'copy' : 'none';
+    });
+    document.addEventListener('dragleave', e => { if (avecFichiers(e) && --profondeur <= 0) cacher(); });
+    document.addEventListener('drop', e => {
+        if (!avecFichiers(e)) return;
+        e.preventDefault();
+        cacher();
+        const fichiers = [...e.dataTransfer.files];
+        if (!fichiers.length) return;
+        if (!depotPossible()) { toast(texteDepot(), 'err'); return; }
+        ouvrirChat();
+        if (conv.fichierAttendu !== 'images' && fichiers.length > 1) toast('Une seule ' + (conv.fichierAttendu === 'video' ? 'vidéo' : 'photo') + ' à cette étape : j\'ai gardé la première.');
+        choisirPhoto(fichiers);
+    });
+    window.addEventListener('blur', cacher);
+}
+async function choisirPhoto(deposes) {
+    const liste = Array.isArray(deposes) ? deposes : [...$('conv-fichier').files];
+    if (conv.fichierAttendu === 'images') return choisirPhotosBien(liste);
+    const f = liste[0];
     if (!f) return;
     const video = conv.fichierAttendu === 'video';
     if (video) {
@@ -2620,7 +2662,8 @@ async function init() {
         $('prog-date').addEventListener('input', majAideProg);
         $('dlg-programmer').addEventListener('close', () => { if ($('dlg-programmer').returnValue === 'ok') confirmerProgrammation(); });
         $('conv-joindre').addEventListener('click', () => $('conv-fichier').click());
-        $('conv-fichier').addEventListener('change', choisirPhoto);
+        $('conv-fichier').addEventListener('change', () => choisirPhoto());
+        initDepotFichiers();
         $('conv-piece-suppr').addEventListener('click', retirerPiece);
         $('conv-form').addEventListener('submit', e => {
             e.preventDefault();
