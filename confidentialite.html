@@ -31,7 +31,7 @@
             <article class="legal-card">
                 <a class="legal-back legal-back-haut" href="index.html">← Retour à l'accueil</a>
                 <h1>Politique de confidentialité</h1>
-                <p class="legal-updated">Dernière mise à jour : 17/12/2026</p>
+                <p class="legal-updated">Dernière mise à jour : 23/12/2026</p>
 
                 <p class="legal-intro">
                     Chez EuphorIA, nous traitons des e-mails, des photos et des échanges avec nos clients, donc des données personnelles. Nous savons à quel point c'est sensible.
@@ -119,7 +119,7 @@
                             </tr>
                             <tr>
                                 <td>Espace client : compte et connexion</td>
-                                <td>Adresse e-mail, nom de l'agence, mode de connexion (e-mail et mot de passe, Google ou Microsoft), adresse IP, double authentification, date de la dernière connexion et nombre de connexions</td>
+                                <td>Adresse e-mail, nom de l'agence, mode de connexion (e-mail et mot de passe, Google ou Microsoft), adresse IP, double authentification, date de la dernière connexion et nombre de connexions ; si l'accès est suspendu, la date de suspension</td>
                                 <td>Vous donner accès à votre espace et le protéger</td>
                                 <td>Exécution du contrat (art. 6.1.b) et intérêt légitime à sécuriser les comptes (art. 6.1.f)</td>
                                 <td>Durée du contrat, puis suppression au plus tard 30 jours après sa fin. Copies de sauvegarde et journaux techniques de Google : selon ses propres délais, 180 jours au plus pour les données de connexion</td>
@@ -132,6 +132,13 @@
                                 <td>Durée du contrat, puis suppression au plus tard 30 jours après sa fin</td>
                             </tr>
                             <tr>
+                                <td>Espace client : utilisateurs ajoutés par l'agence</td>
+                                <td>Adresse e-mail de l'utilisateur ajouté, compte de l'agence qui l'a ajouté, date d'ajout</td>
+                                <td>Donner un accès personnel à un collègue de l'agence. EuphorIA lui envoie l'e-mail d'invitation depuis son adresse et est prévenue de l'ajout. Le compte principal de l'agence peut retirer cet accès à tout moment</td>
+                                <td>Exécution du contrat (art. 6.1.b)</td>
+                                <td>Jusqu'au retrait de l'accès par l'agence, et au plus tard 30 jours après la fin du contrat</td>
+                            </tr>
+                            <tr>
                                 <td>Espace client : demandes et discussions avec EuphorIA</td>
                                 <td>Messages échangés, nom et e-mail de la personne qui écrit. Pour un signalement de problème : les 20 dernières actions faites sur le site et le type de navigateur</td>
                                 <td>Répondre à vos demandes et résoudre les problèmes. Un e-mail peut prévenir chaque partie d'un nouveau message</td>
@@ -140,10 +147,10 @@
                             </tr>
                             <tr>
                                 <td>Espace client : suivi du service</td>
-                                <td>Historique des publications, documents, formule et paiements, erreurs techniques des agents, journal des actions faites par l'administrateur</td>
+                                <td>Historique des publications, avec la conversation avec l'agent qui a mené à chacune ; documents, formule et paiements ; taux horaire saisi pour estimer la valeur du temps gagné dans les statistiques ; erreurs techniques des agents ; journal des actions faites par l'administrateur</td>
                                 <td>Fournir le service, en assurer le suivi et garder une trace des interventions</td>
                                 <td>Exécution du contrat (art. 6.1.b) et intérêt légitime à la sécurité du service (art. 6.1.f)</td>
-                                <td>Historique des publications : 7 jours, puis compteurs anonymes pour les statistiques. Autres données : durée du contrat, puis restitution sur demande et suppression au plus tard 30 jours après sa fin. Journal de l'administrateur : à définir</td>
+                                <td>Historique des publications (et conversations) : 7 jours, puis compteurs anonymes pour les statistiques. Autres données : durée du contrat, puis restitution sur demande et suppression au plus tard 30 jours après sa fin. Journal de l'administrateur : à définir</td>
                             </tr>
                             <tr>
                                 <td>Visite du site</td>
@@ -201,7 +208,7 @@
                             </tr>
                             <tr>
                                 <td>Google (Cloud Firestore)</td>
-                                <td>Historique de l'espace client (textes des publications, statut, liens vers les fichiers)</td>
+                                <td>Historique de l'espace client (textes des publications, conversation avec l'agent, statut, liens vers les fichiers)</td>
                                 <td>7 jours. Ensuite, seuls des compteurs anonymes (jour, type de publication, statut, réseaux) sont gardés pour les statistiques, sans texte, image ni identifiant</td>
                             </tr>
                             <tr>
@@ -247,7 +254,9 @@
                     <li><strong>Données traitées</strong> : photos et vidéos envoyées par l'agence, informations sur les biens, textes et demandes écrits dans la conversation. Pour un avis client : la photo des clients, leur nom, leur commune et, si l'agence le donne, leur compte Instagram.</li>
                     <li><strong>Création des images et des vidéos</strong> : les photos à retoucher ou à animer sont envoyées à <strong>kie.ai</strong>, qui crée les vidéos, et à <strong>Nano Banana</strong> (Google), qui crée et retouche les images. Les vidéos à raccourcir sont envoyées à <strong>Shotstack</strong>, qui transcrit leur son et réalise le montage.</li>
                     <li><strong>Contenus créés par IA</strong> : les images, vidéos et textes proposés peuvent être créés ou modifiés par intelligence artificielle. Lorsque c'est techniquement possible, ils sont marqués comme tels dans leurs métadonnées. L'agent propose la mention « Contenu généré ou retouché par IA », que l'agence affiche quand le contenu montre des personnes, des lieux ou des biens réels et pourrait être pris pour authentique.</li>
-                    <li><strong>Événements locaux</strong> : la commune indiquée par l'agence sert à une recherche sur le web avec <strong>Tavily</strong>.</li>
+                    <li><strong>Conversation</strong> : les messages échangés avec l'agent (le texte seulement, sans les images) sont gardés avec la publication dans l'historique de l'espace client, pour pouvoir les relire. Ils sont supprimés avec elle, après 7 jours.</li>
+                    <li><strong>Relancer une demande</strong> : chaque demande envoyée à l'agent, photos comprises, est gardée dans le navigateur de la personne qui l'a envoyée, pour pouvoir la relancer si l'agent échoue ou tarde. Elle n'est envoyée nulle part ailleurs et elle est effacée dès que le résultat arrive, ou après 2 jours au plus.</li>
+                    <li><strong>Événements locaux</strong> : l'agence les ajoute elle-même (nom, date, description). Ils sont enregistrés avec la commune de l'agence, pour lui être proposés dans l'agent. Aucune recherche n'est faite sur le web.</li>
                     <li><strong>Publication</strong> : elle passe par <strong>Zernio</strong>, qui relie l'agent aux comptes Facebook et Instagram de l'agence. L'agence se connecte sur la page officielle du réseau : EuphorIA ne reçoit jamais son mot de passe. Elle peut déconnecter un compte à tout moment.</li>
                     <li><strong>Rien n'est publié sans l'accord de l'agence</strong> : elle voit un aperçu, puis clique pour publier, programmer ou rejeter.</li>
                     <li>Une fois publié, le contenu est public et soumis aussi aux règles de Meta (Facebook et Instagram).</li>
@@ -258,7 +267,7 @@
                 <ul>
                     <li>Le micro s'ouvre seulement après un clic et avec l'autorisation donnée dans le navigateur. Un message « J'écoute » s'affiche tant qu'il est ouvert. Il se coupe après un silence, après 60 secondes, ou quand la conversation est fermée.</li>
                     <li>En mode conversation, il peut se rouvrir après une réponse d'Euphoria, pour écouter la suite. Le bouton « Arrêter » y met fin.</li>
-                    <li>L'enregistrement est envoyé à n8n, puis à OpenAI, qui le transforme en texte et en déduit la demande. Nous n'en gardons pas d'autre copie que celle de l'historique de n8n (7 jours).</li>
+                    <li>L'enregistrement est envoyé à n8n, puis à OpenAI, qui le transforme en texte et en déduit la demande. Le nom de l'agence est envoyé avec lui, pour que les noms propres (par exemple celui de l'agence) soient bien écrits. Nous n'en gardons pas d'autre copie que celle de l'historique de n8n (7 jours).</li>
                     <li>La voix sert <strong>uniquement à comprendre la demande</strong> : elle n'est pas utilisée pour reconnaître ou identifier la personne qui parle.</li>
                     <li>Les réponses d'Euphoria sont lues par la voix du navigateur, de préférence une voix installée sur l'appareil. S'il n'y en a pas, le navigateur peut envoyer le texte lu à son éditeur (Google ou Microsoft, par exemple). Cette lecture peut être coupée.</li>
                     <li>Évitez de dicter des données sensibles ou des informations inutiles sur d'autres personnes.</li>
@@ -309,7 +318,7 @@
                             </tr>
                             <tr>
                                 <td>Google (Firebase Authentication et Apps Script)</td>
-                                <td>Espace client : connexion des utilisateurs, envoi des e-mails de notification</td>
+                                <td>Espace client : connexion des utilisateurs, envoi des e-mails de notification et des invitations des utilisateurs ajoutés par l'agence</td>
                                 <td>Union européenne et États-Unis</td>
                             </tr>
                             <tr>
@@ -341,11 +350,6 @@
                                 <td>Shotstack</td>
                                 <td>Agent réseaux sociaux : transcription et montage des vidéos envoyées</td>
                                 <td>Australie (Sydney), États-Unis et réseau mondial de distribution</td>
-                            </tr>
-                            <tr>
-                                <td>Tavily (AlphaAI Technologies Inc.)</td>
-                                <td>Agent réseaux sociaux : recherche web (événements locaux)</td>
-                                <td>États-Unis</td>
                             </tr>
                             <tr>
                                 <td>Meta (Facebook et Instagram)</td>
@@ -424,11 +428,6 @@
                             <tr>
                                 <td>kie.ai</td>
                                 <td>Photos à retoucher ou à animer, consignes</td>
-                                <td>À confirmer</td>
-                            </tr>
-                            <tr>
-                                <td>Tavily</td>
-                                <td>Commune et type d'événement recherchés</td>
                                 <td>À confirmer</td>
                             </tr>
                         </tbody>
