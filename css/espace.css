@@ -356,6 +356,13 @@ a.btn-small, a.btn-lien, a.link-danger { text-decoration: none; }   /* un lien e
 }
 .chat-icon-btn:hover { background: rgba(255, 255, 255, .12); }
 .chat-icon-btn[hidden] { display: none; }
+.conv-depot {
+    position: absolute; inset: 8px; z-index: 5; display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 24px; border: 2px dashed #60a5fa; border-radius: 16px; background: rgba(11, 22, 48, .88);
+    color: #dbeafe; font-size: 17px; font-weight: 600; pointer-events: none;
+}
+.conv-depot[hidden] { display: none; }
+.conv-depot.refus { border-color: #f87171; color: #fecaca; }
 .chat .conv { flex: 1; min-height: 0; max-height: none; border: 0; border-radius: 0; background: transparent; }
 .chat .bulle { font-size: 14.5px; max-width: 85%; }
 .chat .conv-choix { margin: 0; padding: 0 16px 4px; flex-shrink: 0; }
