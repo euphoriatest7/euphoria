@@ -112,7 +112,8 @@ function question(etat, d) {
             return {
                 messages: [d.avantApres
                     ? '↔️ C\'est noté, je préparerai un avant / après.\n\n📸 Ajoutez maintenant votre photo (bouton 📎) avec une petite description de ce que vous voulez obtenir, puis envoyez.'
-                    : '🖼️ C\'est noté, la photo sera publiée telle quelle.\n\n📸 Ajoutez maintenant votre photo (bouton 📎), avec si vous voulez quelques mots sur le bien pour le texte de la publication, puis envoyez.'],
+                    : '🖼️ C\'est noté, la photo sera publiée telle quelle.\n\n📸 Ajoutez maintenant votre photo (bouton 📎), avec si vous voulez quelques mots sur le bien pour le texte de la publication, puis envoyez.',
+                    TEXTE_IMAGE],
                 fichier: 'image', saisie: d.avantApres ? 'Décrivez ce que vous voulez (facultatif)' : 'Quelques mots sur le bien (facultatif)', etat,
                 // Photo « telle quelle » : pas de propositions de transformation, elles n'auraient pas de sens.
                 choix: d.avantApres ? [
@@ -123,7 +124,9 @@ function question(etat, d) {
             };
         case 'evenement_photo':
             return {
-                messages: ['📅 Mode ' + (d.format === 'video' ? 'vidéo' : 'photo') + ' ' + (d.evenementNom || 'événement') + ' activé !', '📸 Envoyez maintenant une photo du bien (bouton 📎), avec votre demande en légende.'],
+                messages: ['📅 Mode ' + (d.format === 'video' ? 'vidéo' : 'photo') + ' ' + (d.evenementNom || 'événement') + ' activé !', '📸 Envoyez maintenant une photo du bien (bouton 📎), avec votre demande en légende.',
+                    // Photo d'événement : le texte remplace les vœux sous le nom de l'agence
+                    ...(d.format === 'video' ? [] : [TEXTE_IMAGE])],
                 fichier: 'image', saisie: 'Votre demande (facultatif)', etat,
                 choix: [
                     { label: '✨ Ambiance festive', remplir: 'Ajoute une décoration festive discrète aux couleurs de l\'événement.' },
@@ -173,6 +176,9 @@ function question(etat, d) {
 /** Première question de chaque type de publication. */
 const DEBUT = { presentation: 'presentation_banniere', photos: 'photos_format', evenement: 'evenement_photo', sondage: 'sondage_photo', avis: 'avis_type', video: 'video_source' };
 /** Étapes où la réponse (photo, vidéo + description) part directement à n8n : c'est la demande complète. */
+/** Texte écrit sur l'image (parcours photo) : n8n lit « Texte : … » à la fin de la description ou de la consigne de modification. */
+export const TEXTE_IMAGE = '✍️ Pour écrire un texte sur l\'image, ajoutez à la fin de votre description : Texte : suivi de votre texte.\nExemple : « Rends la photo plus lumineuse. Texte : Nouveau à Tournai ! »';
+
 export const ETAPES_FINALES = ['presentation_photos', 'photos_photo', 'evenement_photo', 'sondage_photo', 'avis_photo', 'avis_video', 'video_lien', 'video_fichier'];
 
 const avec = (rep, donnees) => ({ rep: { ...rep, donnees } });
