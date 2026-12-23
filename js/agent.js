@@ -6,7 +6,7 @@ import { initTraces, tracer } from './traces.js';
 import { installerCloche } from './cloche.js';
 import { signalerErreur } from './services.js';
 import { initAssistant } from './assistant.js';
-import { questionLocale, PHOTOS_MIN, PHOTOS_MAX } from './questions.js';
+import { questionLocale, PHOTOS_MIN, PHOTOS_MAX, TEXTE_IMAGE } from './questions.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -1155,6 +1155,8 @@ function demanderModification() {
     const types = EXEMPLES_MODIF[conv.type] ? [conv.type] : Object.keys(EXEMPLES_MODIF);
     const exemples = types.map(t => ICONES_TYPE[t] + ' ' + t + ' :\n' + EXEMPLES_MODIF[t].map(e => '• ' + e).join('\n')).join('\n\n');
     bulle('agent', '✏️ Écrivez ce que vous voulez changer et envoyez-le comme un message normal.\n\nExemples :\n\n' + exemples);
+    // Photo : le texte sur l'image se change avec « Texte : … » (« Texte : aucun » pour l'enlever).
+    if (conv.type === 'Photos' && (!conv.parcours || ['photos', 'evenement'].includes(conv.parcours))) bulle('agent', TEXTE_IMAGE.replace('de votre description', 'de votre message') + '\nPour l\'enlever : « Texte : aucun ».');
     afficherChoix([
         { label: '✍️ Éditer le texte moi-même', action: () => ouvrirModification() },
         { label: '↩️ Retour', action: annulerDemandeModification }
