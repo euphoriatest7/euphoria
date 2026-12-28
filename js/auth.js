@@ -10,7 +10,10 @@ import { firebaseConfig } from './firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const params = new URLSearchParams(location.search);
-export const APERCU = !firebaseConfig.apiKey || params.has('apercu');
+/* Mode aperçu (données fictives) : seulement en local ou si Firebase n'est pas configuré.
+   Sur le vrai site, « ?apercu=… » est ignoré : sinon n'importe qui pourrait afficher la fausse page admin. */
+const LOCAL = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+export const APERCU = !firebaseConfig.apiKey || (LOCAL && params.has('apercu'));
 /* Vue admin : un admin ouvre l'espace d'une agence en lecture seule (espace.html?vue=email). */
 export const VUE = (params.get('vue') || '').trim().toLowerCase();
 let emailCible = null;
