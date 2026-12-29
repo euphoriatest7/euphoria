@@ -313,10 +313,10 @@ export const AGENTS = {
                 : { messages: ['Il me faut une photo : cliquez sur 📎 pour l\'ajouter.'], fichier: 'image', saisie: 'Décrivez ce que vous voulez (facultatif)', etat: 'photos_photo' },
             'Événement': (texte, d) => ({
                 messages: [
-                    '📸 Envoyez une photo du bien (bouton 📎), avec votre demande en légende.',
+                    d.format === 'video' ? '📸 Envoyez une photo ou une vidéo du bien (bouton 📎), avec votre demande en légende.' : '📸 Envoyez une photo du bien (bouton 📎), avec votre demande en légende.',
                     d.format === 'video' ? '✨ J\'en ferai une vidéo sur le thème ' + d.evenementNom + '.' : '✨ J\'ajouterai un thème ' + d.evenementNom + ' à votre photo.'
                 ],
-                fichier: 'image',
+                fichier: d.format === 'video' ? 'media' : 'image',
                 saisie: 'Votre demande (facultatif), ex. : ajoute de la neige',
                 etat: 'evenement_photo'
             }),

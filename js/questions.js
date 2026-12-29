@@ -124,10 +124,10 @@ function question(etat, d) {
             };
         case 'evenement_photo':
             return {
-                messages: ['📸 Envoyez une photo du bien (bouton 📎), avec votre demande en légende.',
+                messages: [d.format === 'video' ? '📸 Envoyez une photo ou une vidéo du bien (bouton 📎), avec votre demande en légende.' : '📸 Envoyez une photo du bien (bouton 📎), avec votre demande en légende.',
                     // Photo d'événement : le texte remplace les vœux sous le nom de l'agence
                     ...(d.format === 'video' ? [] : [TEXTE_IMAGE])],
-                fichier: 'image', saisie: 'Votre demande (facultatif)', etat,
+                fichier: d.format === 'video' ? 'media' : 'image', saisie: 'Votre demande (facultatif)', etat,
                 choix: [
                     { label: '✨ Ambiance festive', remplir: 'Ajoute une décoration festive discrète aux couleurs de l\'événement.' },
                     { label: '💬 Petit message', remplir: 'Ajoute un petit message de l\'agence pour souhaiter une belle fête.' }

@@ -572,6 +572,7 @@ async function envoyer(texte, affiche) {
         bulle('agent', conv.etat === 'avis_video'
             ? 'Ajoutez votre vidéo avec le bouton 📎, ou collez son lien Google Drive.'
             : conv.fichierAttendu === 'video' ? 'Ajoutez d\'abord votre vidéo avec le bouton 📎.'
+            : conv.fichierAttendu === 'media' ? 'Ajoutez d\'abord une photo ou une vidéo du bien avec le bouton 📎.'
             : conv.fichierAttendu === 'images' ? 'Ajoutez d\'abord les photos du bien (' + PHOTOS_MIN + ' minimum) avec le bouton 📎.' : 'Ajoutez d\'abord une photo du bien avec le bouton 📎.');
         return;
     }
@@ -2150,10 +2151,11 @@ function attendreFichier(type) {
     conv.fichierAttendu = type;
     $('conv-joindre').hidden = !type;
     if (!type) { retirerPiece(); return; }
-    const video = type === 'video';
-    $('conv-fichier').accept = video ? 'video/mp4,video/quicktime,video/webm' : 'image/jpeg,image/png,image/webp';
+    // 'media' : photo OU vidéo (événement en vidéo)
+    const video = type === 'video', media = type === 'media';
+    $('conv-fichier').accept = video ? 'video/mp4,video/quicktime,video/webm' : media ? 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm' : 'image/jpeg,image/png,image/webp';
     $('conv-fichier').multiple = type === 'images';
-    $('conv-joindre').title = video ? 'Joindre une vidéo' : type === 'images' ? 'Joindre les photos du bien' : 'Joindre une photo';
+    $('conv-joindre').title = video ? 'Joindre une vidéo' : media ? 'Joindre une photo ou une vidéo' : type === 'images' ? 'Joindre les photos du bien' : 'Joindre une photo';
     $('conv-joindre').setAttribute('aria-label', $('conv-joindre').title);
 }
 function lireFichier(f) {
@@ -2355,7 +2357,7 @@ function texteDepot() {
     if (session && session.vue) return '🔒 Vue admin : lecture seule';
     if (!conv.fichierAttendu) return 'Choisissez d\'abord un type de publication : je vous demanderai la photo au bon moment.';
     if (conv.occupe || $('conv-joindre').disabled) return '⏳ Patientez, l\'agent travaille…';
-    return conv.fichierAttendu === 'video' ? '🎬 Déposez votre vidéo ici' : conv.fichierAttendu === 'images' ? '📸 Déposez les photos du bien ici' : '📎 Déposez votre photo ici';
+    return conv.fichierAttendu === 'video' ? '🎬 Déposez votre vidéo ici' : conv.fichierAttendu === 'media' ? '📎 Déposez votre photo ou votre vidéo ici' : conv.fichierAttendu === 'images' ? '📸 Déposez les photos du bien ici' : '📎 Déposez votre photo ici';
 }
 function initDepotFichiers() {
     let profondeur = 0;
@@ -2384,7 +2386,7 @@ function initDepotFichiers() {
         if (!fichiers.length) return;
         if (!depotPossible()) { toast(texteDepot(), 'err'); return; }
         ouvrirChat();
-        if (conv.fichierAttendu !== 'images' && fichiers.length > 1) toast('Une seule ' + (conv.fichierAttendu === 'video' ? 'vidéo' : 'photo') + ' à cette étape : j\'ai gardé la première.');
+        if (conv.fichierAttendu !== 'images' && fichiers.length > 1) toast('Une seule ' + (conv.fichierAttendu === 'video' ? 'vidéo' : conv.fichierAttendu === 'media' ? 'photo ou vidéo' : 'photo') + ' à cette étape : j\'ai gardé la première.');
         choisirPhoto(fichiers);
     });
     window.addEventListener('blur', cacher);
@@ -2394,7 +2396,7 @@ async function choisirPhoto(deposes) {
     if (conv.fichierAttendu === 'images') return choisirPhotosBien(liste);
     const f = liste[0];
     if (!f) return;
-    const video = conv.fichierAttendu === 'video';
+    const video = conv.fichierAttendu === 'video' || (conv.fichierAttendu === 'media' && /^video\//.test(f.type));
     if (video) {
         if (!/^video\/(mp4|quicktime|webm)$/.test(f.type)) { toast('Choisissez une vidéo MP4, MOV ou WebM.', 'err'); retirerPiece(); return; }
         if (f.size > VIDEO_MAX_MO * 1024 * 1024) { toast('Vidéo trop lourde (' + VIDEO_MAX_MO + ' Mo maximum).', 'err'); retirerPiece(); return; }
