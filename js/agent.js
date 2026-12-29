@@ -2110,6 +2110,7 @@ async function ajouterEvenementsLocaux() {
    n8n ouvre un dépôt Google Drive (action « video_televersement »), le navigateur y envoie la vidéo directement,
    puis le message part avec donnees.videoDriveId. */
 const PHOTO_MAX = 1600;
+const PHOTO_MIN = 400;   // plus petit côté accepté, en pixels
 const VIDEO_MAX_MO = 500;
 /** Dépose la vidéo sur Google Drive via un dépôt ouvert par n8n. Renvoie l'identifiant du fichier Drive. */
 async function deposerVideo(f, bulleAttente) {
@@ -2197,6 +2198,8 @@ async function compresserPhoto(f, max = PHOTO_MAX) {
     const url = URL.createObjectURL(f);
     try {
         const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('image illisible')); i.src = url; });
+        if (Math.min(img.naturalWidth, img.naturalHeight) < PHOTO_MIN)
+            throw Object.assign(new Error('photo trop petite'), { code: 'trop-petite', taille: img.naturalWidth + ' × ' + img.naturalHeight });
         const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
         const c = document.createElement('canvas');
         c.width = Math.round(img.naturalWidth * r);
@@ -2219,7 +2222,12 @@ async function choisirPhotosBien(fichiers) {
     $('conv-fichier').value = '';
     try {
         const nouvelles = [];
-        for (const f of bons.slice(0, Math.max(0, place))) nouvelles.push(await compresserPhoto(f, 1280));
+        let petites = 0;
+        for (const f of bons.slice(0, Math.max(0, place))) {
+            try { nouvelles.push(await compresserPhoto(f, 1280)); }
+            catch (e) { if (e.code !== 'trop-petite') throw e; petites++; }
+        }
+        if (petites) toast(petites + ' photo' + (petites > 1 ? 's ignorées' : ' ignorée') + ' : trop petite' + (petites > 1 ? 's' : '') + ' (au moins ' + PHOTO_MIN + ' px de côté).', 'err');
         const photos = [...deja, ...nouvelles];
         if (!photos.length) return;
         majPhotos(photos);
@@ -2423,7 +2431,9 @@ async function choisirPhoto(deposes) {
         $('conv-input').focus({ preventScroll: true });
         if (assistant) assistant.apresFichier();
     } catch (e) {
-        toast(video ? 'Impossible de lire cette vidéo.' : 'Impossible de lire cette photo.', 'err');
+        toast(e.code === 'trop-petite'
+            ? 'Photo trop petite (' + e.taille + ' px) : il faut au moins ' + PHOTO_MIN + ' px de côté.'
+            : video ? 'Impossible de lire cette vidéo.' : 'Impossible de lire cette photo.', 'err');
         retirerPiece();
     }
 }
