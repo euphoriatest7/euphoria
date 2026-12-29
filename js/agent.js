@@ -542,10 +542,9 @@ function demandeRecue(rep, texte) {
         }
         log('Décision envoyée : ' + decision + '.', 'ok');
     } else {
-        const delai = ((rep.messages || []).join(' ').match(/Comptez[^.]*/) || [''])[0];
+        const delai = ((rep.messages || []).join(' ').match(/Comptez[^.,(]*/) || [''])[0].trim();
         const { consigne, apercuActuel, programmeLe, ...donnees } = conv.donnees || {};
-        bulle('agent', '📥 C\'est envoyé ! Je prépare votre publication' + (delai ? ' (' + delai.charAt(0).toLowerCase() + delai.slice(1) + ')' : '') + '.'
-            + '\n\nElle s\'affichera ici dès qu\'elle sera prête. Vous pouvez aussi fermer cette page : vous la retrouverez dans l\'historique (« En attente », puis « Brouillons »).');
+        bulle('agent', '📥 C\'est envoyé ! Je prépare votre publication' + (delai ? ' (' + delai.charAt(0).toLowerCase() + delai.slice(1) + ')' : '') + '.');
         sauverHistorique({
             cle: conv.session, session: conv.session, parcours: conv.parcours || '', type: conv.type || '', titre: conv.titre || conv.type || 'Publication',
             statut: 'attente', apercu: {}, donnees, demande: [donnees.bienId && 'Bien ' + donnees.bienId, donnees.banniere && 'bannière ' + donnees.banniere, texte, donnees.precisions].filter(Boolean).join(' · ').slice(0, 500), message: '',
@@ -668,7 +667,9 @@ async function envoyer(texte, affiche) {
             attente.classList.add('typing');
             attente.innerHTML = '<i></i><i></i><i></i>';
         }
-        if (conv.etat !== 'validation') garderEnvoi(conv.session, { parcours: conv.parcours, type: conv.type, titre: conv.titre, etat: conv.etat, texte, donnees: { ...conv.donnees }, fichier: envoi, essais: essaiEnCours });
+        // Réponse à la question du sondage : elle réveille une exécution n8n en pause, impossible à rejouer.
+        // On garde l'envoi de la photo : une relance repart de là (nouvelles questions proposées).
+        if (conv.etat !== 'validation' && !(conv.etat === 'sondage_question' && derniersEnvois.has(conv.session))) garderEnvoi(conv.session, { parcours: conv.parcours, type: conv.type, titre: conv.titre, etat: conv.etat, texte, donnees: { ...conv.donnees }, fichier: envoi, essais: essaiEnCours });
         essaiEnCours = 1;
         const rep = await interrogerN8n(texte, envoi);
         attente.remove();
@@ -1166,7 +1167,7 @@ function demanderModification() {
     const exemples = types.map(t => ICONES_TYPE[t] + ' ' + t + ' :\n' + EXEMPLES_MODIF[t].map(e => '• ' + e).join('\n')).join('\n\n');
     bulle('agent', '✏️ Écrivez ce que vous voulez changer et envoyez-le comme un message normal.\n\nExemples :\n\n' + exemples);
     // Photo : le texte sur l'image se change avec « Texte : … » (« Texte : aucun » pour l'enlever).
-    if (conv.type === 'Photos' && (!conv.parcours || ['photos', 'evenement'].includes(conv.parcours))) bulle('agent', TEXTE_IMAGE.replace('de votre description', 'de votre message') + '\nPour l\'enlever : « Texte : aucun ».');
+    if (conv.type === 'Photos' && (!conv.parcours || ['photos', 'evenement'].includes(conv.parcours))) bulle('agent', TEXTE_IMAGE.replace('votre description', 'votre message') + '\nPour l\'enlever : « Texte : aucun ».');
     afficherChoix([
         { label: '✍️ Éditer le texte moi-même', action: () => ouvrirModification() },
         { label: '↩️ Retour', action: annulerDemandeModification }

@@ -134,7 +134,7 @@ export const AGENTS = {
             // Photos : comme sur Telegram (« Photo mode on! »), une photo + une petite description de ce qu'on veut obtenir.
             // Avis clients : une photo des clients devant leur nouvelle maison + « Nom, Commune, @instagram ».
             'Avis clients': {
-                messages: ['⭐ Mode avis clients activé !', '📸 Ajoutez la photo des clients devant leur nouvelle maison (bouton 📎) et écrivez en description : Nom, Commune, @instagram (facultatif).\n\nExemple : Sarah & Tom, Tournai, @sarahdupont'],
+                messages: ['📸 Ajoutez la photo des clients devant leur nouvelle maison (bouton 📎) et écrivez en description : Nom, Commune, @instagram (facultatif).\n\nExemple : Sarah & Tom, Tournai, @sarahdupont'],
                 fichier: 'image',
                 saisie: 'Nom, Commune, @instagram',
                 etat: 'avis_photo'
@@ -159,20 +159,20 @@ export const AGENTS = {
             // Vidéo : 1) source (raccourcir une vidéo / créer depuis une photo),
             // 2a) durée du montage puis la vidéo, ou 2b) avant / après ? puis la photo, 3) aperçu.
             'Vidéo': {
-                messages: ['🎬 Mode vidéo activé !', 'Que voulez-vous faire ?'],
+                messages: ['Que voulez-vous faire ?'],
                 choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }],
                 etat: 'video_source'
             },
             video_source: texte => texte === 'Raccourcir'
                 ? {
-                    messages: ['✂️ D\'accord, je vais faire un montage plus court de votre vidéo. Quelle durée voulez-vous ?'],
+                    messages: ['Quelle durée voulez-vous ?'],
                     choix: [{ label: '⏱️ 15 s', valeur: '15' }, { label: '⏱️ 30 s', valeur: '30' }, { label: '⏱️ 60 s', valeur: '60' }],
                     etat: 'video_duree',
                     donnees: { source: 'video' }
                 }
                 : texte === 'Photo'
                     ? {
-                        messages: ['🖼️ D\'accord, je vais créer une vidéo à partir de votre photo. Voulez-vous un effet avant / après ?'],
+                        messages: ['Voulez-vous un effet avant / après ?'],
                         choix: [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🎞️ Sans avant / après', valeur: 'Sans' }],
                         etat: 'video_effet',
                         donnees: { source: 'photo' }
@@ -180,7 +180,7 @@ export const AGENTS = {
                     : { messages: ['Choisissez une des deux options.'], choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }], etat: 'video_source' },
             video_duree: texte => ['15', '30', '60'].includes(texte)
                 ? {
-                    messages: ['⏱️ Montage de ' + texte + ' secondes.\n\n🎬 Envoyez maintenant votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message (texte à afficher, ambiance de la musique…).'],
+                    messages: ['⏱️ Montage de ' + texte + ' secondes.\n\n🎬 Envoyez votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message (texte à afficher, ambiance de la musique…).'],
                     fichier: 'video',
                     saisie: 'Vos instructions (ex. villa 4 chambres à Tournai, musique dynamique)',
                     etat: 'video_lien',
@@ -203,8 +203,7 @@ export const AGENTS = {
                 : { messages: ['🎬 Il me faut votre vidéo : ajoutez-la avec le bouton 📎, avec vos instructions si vous voulez.'], fichier: 'video', saisie: 'Vos instructions', etat: 'video_lien' },
             video_effet: texte => ['Avant / Après', 'Sans'].includes(texte)
                 ? {
-                    messages: [(texte === 'Sans' ? '🎞️ C\'est noté, sans avant / après.' : '↔️ C\'est noté, la vidéo montrera l\'avant puis l\'après.')
-                        + '\n\n📸 Ajoutez maintenant votre photo (bouton 📎) avec une petite description de ce que vous voulez, puis envoyez.'],
+                    messages: ['📸 Ajoutez votre photo (bouton 📎) avec une petite description de ce que vous voulez.'],
                     fichier: 'image',
                     saisie: 'Décrivez ce que vous voulez (facultatif)',
                     choix: [
@@ -246,7 +245,7 @@ export const AGENTS = {
             // Sondage (quiz « Devinez le prix » en story) : une photo du bien + son véritable prix dans la description.
             // L'agent fabrique 4 réponses (A-D) dont la bonne, puis l'aperçu.
             'Sondage': {
-                messages: ['📊 Mode sondage activé !', '📸 Ajoutez une photo du bien (bouton 📎) et indiquez son véritable prix dans la description (vous pouvez ajouter quelques infos : ville, surface…), puis envoyez.'],
+                messages: ['📸 Ajoutez une photo du bien (bouton 📎) et indiquez son véritable prix dans la description (vous pouvez ajouter quelques infos : ville, surface…).'],
                 fichier: 'image',
                 saisie: 'Le véritable prix, ex. : 598 000 € – villa à Tournai, 350 m²',
                 etat: 'sondage_photo'
@@ -273,7 +272,6 @@ export const AGENTS = {
             // Photos : 1) avant / après ou tel quel ?            // Photos : 1) avant / après ou tel quel ? 2) une photo + une petite description, 3) l'aperçu.
             'Photos': {
                 messages: [
-                    '🖼️ Mode photo activé !',
                     'Voulez-vous un montage avant / après avec votre photo, ou seulement la photo retouchée telle quelle ?'
                 ],
                 choix: [
@@ -284,8 +282,7 @@ export const AGENTS = {
             },
             photos_format: texte => ['Avant / Après', 'Laisser tel quel'].includes(texte)
                 ? {
-                    messages: [(texte === 'Avant / Après' ? '↔️ C\'est noté, je préparerai un avant / après.' : '🖼️ C\'est noté, la photo sera publiée telle quelle.')
-                        + '\n\n📸 Ajoutez maintenant votre photo (bouton 📎) avec une petite description de ce que vous voulez obtenir, puis envoyez.'],
+                    messages: ['📸 Ajoutez votre photo (bouton 📎) avec une petite description de ce que vous voulez obtenir.'],
                     fichier: 'image',
                     saisie: 'Décrivez ce que vous voulez (facultatif)',
                     // « remplir » préremplit la description : l'agence peut ensuite la modifier avant d'envoyer.
@@ -316,8 +313,7 @@ export const AGENTS = {
                 : { messages: ['Il me faut une photo : cliquez sur 📎 pour l\'ajouter.'], fichier: 'image', saisie: 'Décrivez ce que vous voulez (facultatif)', etat: 'photos_photo' },
             'Événement': (texte, d) => ({
                 messages: [
-                    '📅 Mode ' + (d.format === 'video' ? 'vidéo' : 'photo') + ' ' + d.evenementNom + ' activé !',
-                    '📸 Envoyez maintenant une photo du bien (bouton 📎), avec votre demande en légende.',
+                    '📸 Envoyez une photo du bien (bouton 📎), avec votre demande en légende.',
                     d.format === 'video' ? '✨ J\'en ferai une vidéo sur le thème ' + d.evenementNom + '.' : '✨ J\'ajouterai un thème ' + d.evenementNom + ' à votre photo.'
                 ],
                 fichier: 'image',
@@ -356,7 +352,7 @@ export const AGENTS = {
                 };
             },
             presentation_banniere: texte => ({
-                messages: ['Bannière « ' + texte + ' » notée. Voulez-vous ajouter des meubles sur les photos (home staging virtuel) ou les laisser telles quelles ?'],
+                messages: ['Voulez-vous ajouter des meubles sur les photos (home staging virtuel) ou les laisser telles quelles ?'],
                 choix: [
                     { label: '🛋️ Ajouter des meubles', valeur: 'Ajouter des meubles' },
                     { label: '📷 Laisser tel quel', valeur: 'Laisser tel quel' }
