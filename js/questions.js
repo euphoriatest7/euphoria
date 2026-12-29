@@ -96,23 +96,23 @@ function lireChoix(etat, texte) {
 function question(etat, d) {
     switch (etat) {
         case 'presentation_banniere':
-            return { messages: ['🏠 Mode présentation activé !', 'Quelle bannière faut-il mettre sur la publication ?'], choix: BANNIERES, saisie: LIBRE, etat };
+            return { messages: ['Quelle bannière faut-il mettre sur la publication ?'], choix: BANNIERES, saisie: LIBRE, etat };
         case 'presentation_meubles':
-            return { messages: ['Bannière « ' + d.banniere + ' » notée. Voulez-vous ajouter des meubles sur les photos (home staging virtuel) ou les laisser telles quelles ?'], choix: MEUBLES, saisie: 'Ou décrivez les meubles voulus…', etat };
+            return { messages: ['Voulez-vous ajouter des meubles sur les photos (home staging virtuel) ou les laisser telles quelles ?'], choix: MEUBLES, saisie: 'Ou décrivez les meubles voulus…', etat };
         case 'presentation_precisions':
             return { messages: ['✍️ Une précision pour l\'IA ? (ton du texte, points à mettre en avant, style des meubles…)', 'Écrivez-la, choisissez une proposition, ou répondez « Non, c\'est parfait ».'], choix: PRECISIONS, saisie: 'Votre précision (facultatif)', etat };
         case 'presentation_photos':
             return {
-                messages: ['📸 Ajoutez maintenant les photos du bien (bouton 📎) : de ' + PHOTOS_MIN + ' à ' + PHOTOS_MAX + ' photos. La première sera la première photo affichée sur la publication : vous pourrez changer l\'ordre avant l\'envoi.\n\n✍️ Dans le même message, décrivez le bien : type, commune, surface, chambres, PEB, prix, points forts… L\'IA n\'utilise que ce que vous écrivez.'],
+                messages: ['📸 Ajoutez les photos du bien (bouton 📎) : de ' + PHOTOS_MIN + ' à ' + PHOTOS_MAX + ' photos. La première sera la première photo affichée sur la publication : vous pourrez changer l\'ordre avant l\'envoi.\n\n✍️ Dans le même message, décrivez le bien : type, commune, surface, chambres, PEB, prix, points forts… L\'IA n\'utilise que ce que vous écrivez.'],
                 fichier: 'images', saisie: 'Ex. : Villa 4 chambres à Tournai, 350 m², jardin, PEB B, 598 000 €', etat
             };
         case 'photos_format':
-            return { messages: ['🖼️ Mode photo activé !', 'Voulez-vous un montage avant / après avec votre photo, ou seulement la photo retouchée telle quelle ?'], choix: FORMAT_PHOTO, saisie: LIBRE, etat };
+            return { messages: ['Voulez-vous un montage avant / après avec votre photo, ou seulement la photo retouchée telle quelle ?'], choix: FORMAT_PHOTO, saisie: LIBRE, etat };
         case 'photos_photo':
             return {
                 messages: [d.avantApres
-                    ? '↔️ C\'est noté, je préparerai un avant / après.\n\n📸 Ajoutez maintenant votre photo (bouton 📎) avec une petite description de ce que vous voulez obtenir, puis envoyez.'
-                    : '🖼️ C\'est noté, la photo sera publiée telle quelle.\n\n📸 Ajoutez maintenant votre photo (bouton 📎), avec si vous voulez quelques mots sur le bien pour le texte de la publication, puis envoyez.',
+                    ? '📸 Ajoutez votre photo (bouton 📎) avec une petite description de ce que vous voulez obtenir.'
+                    : '🖼️ La photo sera publiée telle quelle.\n\n📸 Ajoutez votre photo (bouton 📎), avec quelques mots sur le bien pour le texte de la publication.',
                     TEXTE_IMAGE],
                 fichier: 'image', saisie: d.avantApres ? 'Décrivez ce que vous voulez (facultatif)' : 'Quelques mots sur le bien (facultatif)', etat,
                 // Photo « telle quelle » : pas de propositions de transformation, elles n'auraient pas de sens.
@@ -124,7 +124,7 @@ function question(etat, d) {
             };
         case 'evenement_photo':
             return {
-                messages: ['📅 Mode ' + (d.format === 'video' ? 'vidéo' : 'photo') + ' ' + (d.evenementNom || 'événement') + ' activé !', '📸 Envoyez maintenant une photo du bien (bouton 📎), avec votre demande en légende.',
+                messages: ['📸 Envoyez une photo du bien (bouton 📎), avec votre demande en légende.',
                     // Photo d'événement : le texte remplace les vœux sous le nom de l'agence
                     ...(d.format === 'video' ? [] : [TEXTE_IMAGE])],
                 fichier: 'image', saisie: 'Votre demande (facultatif)', etat,
@@ -134,11 +134,11 @@ function question(etat, d) {
                 ]
             };
         case 'sondage_photo':
-            return { messages: ['📊 Mode sondage activé !', '📸 Ajoutez une photo du bien (bouton 📎) et écrivez les infos dans la description : le véritable prix, la commune, la surface, le nombre de chambres, le PEB…'], fichier: 'image', saisie: 'Ex. : 598 000 € – villa à Tournai, 350 m², 4 chambres, PEB B', etat };
+            return { messages: ['📸 Ajoutez une photo du bien (bouton 📎) et écrivez les infos dans la description : le véritable prix, la commune, la surface, le nombre de chambres, le PEB…'], fichier: 'image', saisie: 'Ex. : 598 000 € – villa à Tournai, 350 m², 4 chambres, PEB B', etat };
         case 'avis_photo':
             return { messages: ['📸 Ajoutez la photo des clients devant leur nouvelle maison (bouton 📎) et écrivez en description : Nom, Commune, compte Instagram (facultatif, @ pas nécessaire).\n\nExemple : Sarah & Tom, Tournai, sarahdupont'], fichier: 'image', saisie: 'Nom, Commune, compte Instagram', etat };
         case 'avis_type':
-            return { messages: ['⭐ Mode avis clients activé !', 'Que voulez-vous créer ?\n\n📸 Story photo – une story « Félicitations » à partir d\'une photo des clients\n🎬 Vidéo avis – une vidéo « Félicitations » à partir d\'une vidéo des clients (leur voix + musique)'], choix: TYPES_AVIS, saisie: LIBRE, etat };
+            return { messages: ['Que voulez-vous créer ?\n\n📸 Story photo – une story « Félicitations » à partir d\'une photo des clients\n🎬 Vidéo avis – une vidéo « Félicitations » à partir d\'une vidéo des clients (leur voix + musique)'], choix: TYPES_AVIS, saisie: LIBRE, etat };
         case 'avis_duree':
             return { messages: ['🎬 Vidéo avis. Quelle durée maximum ? La vidéo est coupée à la fin d\'une phrase, jamais au milieu.'], choix: DUREES_AVIS, saisie: 'Ou une durée en secondes…', etat };
         case 'avis_video':
@@ -147,21 +147,21 @@ function question(etat, d) {
                 fichier: 'video', saisie: 'Nom, Commune, compte Instagram', etat
             };
         case 'video_source':
-            return { messages: ['🎬 Mode vidéo activé !', 'Que voulez-vous faire ?'], choix: SOURCE_VIDEO, saisie: LIBRE, etat };
+            return { messages: ['Que voulez-vous faire ?'], choix: SOURCE_VIDEO, saisie: LIBRE, etat };
         case 'video_duree':
-            return { messages: ['✂️ D\'accord, je vais faire un Reel plus court à partir de votre vidéo. Quelle durée voulez-vous ?'], choix: DUREES, saisie: 'Ou une autre durée (10 à 90 s)…', etat };
+            return { messages: ['Quelle durée voulez-vous ?'], choix: DUREES, saisie: 'Ou une autre durée (10 à 90 s)…', etat };
         case 'video_musique':
             return { messages: ['⏱️ Reel de ' + d.duree + ' secondes.', '🎵 Quelle musique de fond ? (elle reste toujours sous la voix)'], choix: MUSIQUES, saisie: LIBRE, etat };
         case 'video_lien':
             return {
-                messages: ['🎵 Musique : ' + (NOMS_MUSIQUE[d.musiqueChoisie] || 'choisie par l\'IA') + '.\n\n🎬 Envoyez maintenant votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message si vous voulez (texte à afficher en titre, passages à garder…). Le « Bonjour » du début est toujours gardé.'],
+                messages: ['🎵 Musique : ' + (NOMS_MUSIQUE[d.musiqueChoisie] || 'choisie par l\'IA') + '.\n\n🎬 Envoyez votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message si vous voulez (texte à afficher en titre, passages à garder…). Le « Bonjour » du début est toujours gardé.'],
                 fichier: 'video', saisie: 'Vos instructions (ex. villa 4 chambres à Tournai, titre : Coup de cœur à Tournai)', etat
             };
         case 'video_effet':
-            return { messages: ['🖼️ D\'accord, je vais créer une vidéo à partir de votre photo. Voulez-vous un effet avant / après ?'], choix: EFFETS, saisie: LIBRE, etat };
+            return { messages: ['Voulez-vous un effet avant / après ?'], choix: EFFETS, saisie: LIBRE, etat };
         case 'video_fichier':
             return {
-                messages: [(d.avantApres ? '↔️ C\'est noté, la vidéo montrera l\'avant puis l\'après.' : '🎞️ C\'est noté, sans avant / après.') + '\n\n📸 Ajoutez maintenant votre photo (bouton 📎) avec une petite description de ce que vous voulez, puis envoyez.'],
+                messages: ['📸 Ajoutez votre photo (bouton 📎) avec une petite description de ce que vous voulez.'],
                 fichier: 'image', saisie: 'Décrivez ce que vous voulez (facultatif)', etat,
                 choix: [
                     { label: '🛋️ Rénover et meubler', remplir: 'Montre la pièce rénovée et meublée, avec des couleurs chaleureuses.' },
@@ -177,7 +177,7 @@ function question(etat, d) {
 const DEBUT = { presentation: 'presentation_banniere', photos: 'photos_format', evenement: 'evenement_photo', sondage: 'sondage_photo', avis: 'avis_type', video: 'video_source' };
 /** Étapes où la réponse (photo, vidéo + description) part directement à n8n : c'est la demande complète. */
 /** Texte écrit sur l'image (parcours photo) : n8n lit « Texte : … » à la fin de la description ou de la consigne de modification. */
-export const TEXTE_IMAGE = '✍️ Pour écrire un texte sur l\'image, ajoutez à la fin de votre description : Texte : suivi de votre texte.\nExemple : « Rends la photo plus lumineuse. Texte : Nouveau à Tournai ! »';
+export const TEXTE_IMAGE = '✍️ Texte sur l\'image : terminez votre description par « Texte : » suivi de votre texte.\nEx. : « Plus lumineuse. Texte : Nouveau à Tournai ! »';
 
 export const ETAPES_FINALES = ['presentation_photos', 'photos_photo', 'evenement_photo', 'sondage_photo', 'avis_photo', 'avis_video', 'video_lien', 'video_fichier'];
 
