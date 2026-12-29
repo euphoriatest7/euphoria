@@ -758,7 +758,7 @@ body.historique-ouvert .historique-ouvrir { display: none; }
 .pub-tete { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .dlg-publication .post { max-width: none; }
 .dlg-confirmer { width: min(92vw, 460px); }
-.dlg-confirmer p { color: #cbd5e1; line-height: 1.5; }
+.dlg-confirmer p { color: #cbd5e1; line-height: 1.5; white-space: pre-line; }
 .btn-danger { background: linear-gradient(90deg, #dc2626, #ef4444) !important; box-shadow: 0 8px 22px rgba(220, 38, 38, .35) !important; }
 #pub-reprendre:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 600px) { .historique { width: 86vw; } }
