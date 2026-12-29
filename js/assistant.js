@@ -429,7 +429,7 @@ export function initAssistant(p) {
             return parler(refusee && (messages || []).length ? messages.at(-1) : e.question);
         }
         if (conv.fichierAttendu) {
-            if (a.piece && !!a.piece.video === (conv.fichierAttendu === 'video')) p.remettrePiece(a.piece);
+            if (a.piece && (conv.fichierAttendu === 'media' || !!a.piece.video === (conv.fichierAttendu === 'video'))) p.remettrePiece(a.piece);
             a.piece = null;
             p.remplirSaisie(a.demande.description || '');
             return demanderFichier();
@@ -443,13 +443,13 @@ export function initAssistant(p) {
     }
 
     function demanderFichier() {
-        const video = conv.fichierAttendu === 'video', bien = conv.fichierAttendu === 'images';
+        const video = conv.fichierAttendu === 'video', bien = conv.fichierAttendu === 'images', media = conv.fichierAttendu === 'media';
         const d = a.demande.description;
         const n = conv.piece && conv.piece.photos ? conv.piece.photos.length : 0;
         if (!conv.piece || (bien && n < 4)) {
-            p.ajouterChoix({ label: video ? '📎 Choisir la vidéo' : bien ? '📎 Choisir les photos' : '📎 Choisir la photo', action: p.choisirFichier });
+            p.ajouterChoix({ label: video ? '📎 Choisir la vidéo' : media ? '📎 Choisir la photo ou la vidéo' : bien ? '📎 Choisir les photos' : '📎 Choisir la photo', action: p.choisirFichier });
             return repondre((d ? 'C\'est noté : « ' + d + ' ». ' : '')
-                + (bien ? (n ? 'Il me faut au moins 4 photos, vous en avez ' + n + '. Ajoutez-en' : 'Ajoutez de 4 à 10 photos du bien') : 'Ajoutez ' + (video ? 'votre vidéo' : 'votre photo')) + ' avec le bouton 📎.', { ecoute: false });
+                + (bien ? (n ? 'Il me faut au moins 4 photos, vous en avez ' + n + '. Ajoutez-en' : 'Ajoutez de 4 à 10 photos du bien') : 'Ajoutez ' + (video ? 'votre vidéo' : media ? 'votre photo ou votre vidéo' : 'votre photo')) + ' avec le bouton 📎.', { ecoute: false });
         }
         if (!d) return repondre(DESCRIPTIONS[conv.etat] || DESCRIPTIONS.defaut);
         p.ajouterChoix({ label: '✓ Envoyer', action: envoyerFichier });

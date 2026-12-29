@@ -279,6 +279,9 @@ a.btn-small, a.btn-lien, a.link-danger { text-decoration: none; }   /* un lien e
 .conv-form input:disabled, .conv-form textarea:disabled { opacity: .5; }
 /* Zone de saisie sur plusieurs lignes (descriptions de photo) : grandit jusqu'à 5 lignes */
 .conv-form textarea { resize: none; line-height: 1.4; max-height: 130px; overflow-y: auto; border-radius: 22px; }
+/* Zone vide : le texte d'aide reste sur une ligne (coupé par « … ») au lieu d'afficher une barre de défilement */
+.conv-form textarea:placeholder-shown { overflow: hidden; }
+.conv-form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conv-form { align-items: flex-end; }
 .conv-send { padding: 0; width: 48px; height: 48px; flex-shrink: 0; }
 #btn-restart[hidden] { display: none; }
