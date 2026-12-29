@@ -484,11 +484,21 @@ async function relancerEnvoi(cle) {
     const e = derniersEnvois.get(cle);
     if (!e || conv.occupe || bloque()) return;
     const enCours = historique.find(h => h.cle === cle && h.statut === 'attente');
-    if (enCours && !confirm('Cette demande est en cours depuis ' + depuisLisible(enCours.maj || enCours.cree) + '.\n\n'
-        + 'La relancer ? Elle repart telle quelle (photos comprises), sans refaire les étapes.'
-        + (Date.now() - new Date(enCours.maj || enCours.cree).getTime() < 3 * 60000 ? '\n\nAttention : une création prend souvent quelques minutes, elle est peut-être encore en préparation.' : '')
-        + '\n\nSi la première tentative aboutit quand même, vous aurez une version de plus dans « Brouillons ».'
-        + (conv.etat ? '\n\nLa conversation en cours sera abandonnée.' : ''))) return;
+    if (enCours) {
+        demanderSuppression([], 'Cette demande est en cours depuis ' + depuisLisible(enCours.maj || enCours.cree) + '.\n\n'
+            + 'La relancer ? Elle repart telle quelle (photos comprises), sans refaire les étapes.'
+            + (Date.now() - new Date(enCours.maj || enCours.cree).getTime() < 3 * 60000 ? '\n\nAttention : une création prend souvent quelques minutes, elle est peut-être encore en préparation.' : '')
+            + '\n\nSi la première tentative aboutit quand même, vous aurez une version de plus dans « Brouillons ».'
+            + (conv.etat ? '\n\nLa conversation en cours sera abandonnée.' : '')
+            + '\n\nÊtes-vous sûr de vouloir relancer ?',
+            { titre: '🔁 Relancer la demande', oui: 'Oui', non: 'Non', danger: false, ok: () => relancerMaintenant(cle) });
+        return;
+    }
+    relancerMaintenant(cle);
+}
+async function relancerMaintenant(cle) {
+    const e = derniersEnvois.get(cle);
+    if (!e || conv.occupe || bloque()) return;
     if ($('dlg-publication').open) $('dlg-publication').close();
     if (assistant) assistant.oublier();
     if (conv.etat || conv.session) quitterParcours();
@@ -1875,9 +1885,13 @@ function chargerBrouillon(h, message) {
 let aSupprimer = [];
 let apresConfirmation = null;     // action à lancer après « Oui, supprimer » (par défaut : supprimer aSupprimer)
 let siAnnulation = null;
-function demanderSuppression(cles, message, { ok = null, annuler = null } = {}) {
+function demanderSuppression(cles, message, { ok = null, annuler = null, titre = '⚠️ Êtes-vous sûr ?', oui = 'Oui, supprimer', non = 'Annuler', danger = true } = {}) {
     if (bloque()) { if (annuler) annuler(); return; }
     aSupprimer = cles; apresConfirmation = ok; siAnnulation = annuler;
+    $('confirmer-titre').textContent = titre;
+    $('confirmer-oui').textContent = oui;
+    $('confirmer-oui').className = 'btn' + (danger ? ' btn-danger' : '');
+    $('confirmer-non').textContent = non;
     $('confirmer-texte').textContent = message;
     $('dlg-confirmer').returnValue = '';
     $('dlg-confirmer').showModal();
