@@ -896,7 +896,11 @@ function afficherSondage(s) {
     box.append(onglets, corps);
     montrer(false);
 }
+let dernierContenu = null;
 function afficherContenu(liste) {
+    dernierContenu = liste;
+    // Story choisie : « 1 post (photo) » devient « 1 story (photo) »
+    if (liste && diffusion() === 'story') liste = liste.map(x => String(x).replace(/\bposts?\b/gi, 'story').replace(/\bpublications?\b/gi, 'story'));
     const box = $('post-contenu');
     box.innerHTML = '';
     box.hidden = !(liste && liste.length);
@@ -1441,8 +1445,10 @@ function majValidation() {
         liste.appendChild(lab);
     });
 
-    // Format : publication ou story
+    // Format : publication ou story (l'aperçu passe en vertical 9:16 pour une story)
     $('format-choix').hidden = !storyPossible();
+    $('apercu-panel').classList.toggle('vue-story', diffusion() === 'story');
+    afficherContenu(dernierContenu);
     const fl = $('format-liste');
     fl.innerHTML = '';
     if (storyPossible()) FORMATS.forEach(([f, label]) => {
@@ -1519,7 +1525,8 @@ async function verifierAvantPublication() {
     await reseaux.rafraichir(60000);       // statut de moins d'une minute, sinon redemandé à n8n (met aussi les cases à jour)
     const choisis = cibles ? [...cibles] : [];
     if (choisis.length) {
-        conv.donnees = { ...conv.donnees, reseaux: choisis, diffusion: diffusion() };
+        // n8n lit donnees.publication ('post' | 'story' ; sans valeur il publie les deux)
+        conv.donnees = { ...conv.donnees, reseaux: choisis, diffusion: diffusion(), ...(storyPossible() ? { publication: diffusion() === 'story' ? 'story' : 'post' } : {}) };
         log((diffusion() === 'story' ? 'Story' : 'Publication') + ' demandée sur : ' + listeFr(choisis.map(nomReseau)) + '.');
         return true;
     }
