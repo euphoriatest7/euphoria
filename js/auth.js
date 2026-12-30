@@ -253,7 +253,39 @@ export async function exigerCompte({ admin = false } = {}) {
         throw new Error('redir');
     }
     if (admin && s.compte.role !== 'admin') { location.replace('espace.html'); throw new Error('redir'); }
+    if (s.compte.role !== 'admin') surveillerCompte(s.compte.email).catch(e => console.warn('Suivi du compte indisponible :', e.message));
     return vueAdmin(s, admin);
+}
+
+/* ---------- Compte modifié par l'admin : la page se met à jour toute seule ----------
+   La page d'une agence écoute son document comptes/{email}. Dès que l'admin y change quelque chose (agents, formule,
+   rôle, rattachement…), la page se recharge pour l'appliquer. Compte suspendu ou supprimé : déconnexion immédiate.
+   Le rechargement attend la fin d'une action en cours (génération, questions de l'agent) : voir window.euphoriaOccupee. */
+const CHAMPS_SANS_EFFET = ['invitation', 'misAJourLe'];      // changent sans rien modifier pour l'agence
+const empreinte = d => JSON.stringify(Object.keys(d).filter(k => !CHAMPS_SANS_EFFET.includes(k)).sort().map(k => [k, d[k]]));
+let compteSuivi = null;
+async function surveillerCompte(email) {
+    if (!email || compteSuivi) return;
+    compteSuivi = email.toLowerCase();
+    const { db, S, auth, A } = await firebase();
+    let avant = null;
+    S.onSnapshot(S.doc(db, 'comptes', compteSuivi), snap => {
+        const d = snap.exists() ? snap.data() : null;
+        if (!d || d.actif === false) {
+            A.signOut(auth).catch(() => {}).finally(() => location.replace('connexion.html?erreur=acces'));
+            return;
+        }
+        const e = empreinte(d);
+        if (avant === null || e === avant) { avant = e; return; }   // 1re lecture, ou rien d'utile n'a changé
+        avant = e;
+        rechargerQuandLibre();
+    }, err => console.warn('Suivi du compte interrompu :', err.code || err.message));
+}
+function rechargerQuandLibre() {
+    if (rechargerQuandLibre.prevu) return;
+    const occupee = typeof window.euphoriaOccupee === 'function' && window.euphoriaOccupee();
+    if (occupee) { rechargerQuandLibre.prevu = setTimeout(() => { rechargerQuandLibre.prevu = null; rechargerQuandLibre(); }, 5000); return; }
+    location.reload();
 }
 /** Si un admin demande ?vue=email : on renvoie le compte de l'agence (lecture seule) à la place du sien. */
 async function vueAdmin(s, pageAdmin) {

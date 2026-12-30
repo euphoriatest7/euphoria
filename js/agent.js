@@ -2584,6 +2584,8 @@ function demarrerAssistant() {
 
 /* ---------- Démarrage ---------- */
 async function init() {
+    // Compte modifié par l'admin (voir auth.js) : la page ne se recharge pas au milieu d'une génération ou d'un parcours.
+    window.euphoriaOccupee = () => !!(conv.occupe || conv.etat || (assistant && assistant.enAttente()));
     session = await exigerCompte();
     if (session.compte.role === 'admin' && !session.vue) installerCloche();
     if (!session.vue) { initTraces(session.user.email); tracer('Ouvre l\'agent « ' + ((AGENTS[cle] || {}).nom || cle) + ' »'); }
