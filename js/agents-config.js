@@ -160,7 +160,7 @@ export const AGENTS = {
             // 2a) durée du montage puis la vidéo, ou 2b) avant / après ? puis la photo, 3) aperçu.
             'Vidéo': {
                 messages: ['Que voulez-vous faire ?'],
-                choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }],
+                choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Vidéo génération', valeur: 'Photo' }],
                 etat: 'video_source'
             },
             video_source: texte => texte === 'Raccourcir'
@@ -177,7 +177,7 @@ export const AGENTS = {
                         etat: 'video_effet',
                         donnees: { source: 'photo' }
                     }
-                    : { messages: ['Choisissez une des deux options.'], choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }], etat: 'video_source' },
+                    : { messages: ['Choisissez une des deux options.'], choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Vidéo génération', valeur: 'Photo' }], etat: 'video_source' },
             video_duree: texte => ['15', '30', '60'].includes(texte)
                 ? {
                     messages: ['⏱️ Montage de ' + texte + ' secondes.\n\n🎬 Envoyez votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message (texte à afficher, ambiance de la musique…).'],
@@ -276,7 +276,7 @@ export const AGENTS = {
                 ],
                 choix: [
                     { label: '↔️ Avant / Après', valeur: 'Avant / Après' },
-                    { label: '🖼️ Laisser tel quel', valeur: 'Laisser tel quel' }
+                    { label: '🖼️ Photo génération', valeur: 'Laisser tel quel' }
                 ],
                 etat: 'photos_format'
             },
@@ -294,7 +294,7 @@ export const AGENTS = {
                     etat: 'photos_photo',
                     donnees: { avantApres: texte === 'Avant / Après' }
                 }
-                : { messages: ['Choisissez une des deux options.'], choix: [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🖼️ Laisser tel quel', valeur: 'Laisser tel quel' }], etat: 'photos_format' },
+                : { messages: ['Choisissez une des deux options.'], choix: [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🖼️ Photo génération', valeur: 'Laisser tel quel' }], etat: 'photos_format' },
             photos_photo: (texte, d, fichier) => fichier
                 ? {
                     messages: ['Voici votre photo retouchée' + (d.avantApres ? ', avec l\'avant / après' : '') + '. (Simulation : la photo n\'a pas été modifiée.)'],

@@ -16,8 +16,8 @@ const LIBRE = 'Ou écrivez votre propre réponse…';
 /* Propositions de chaque question à choix. valeur = ce que n8n attend. */
 const BANNIERES = ['Nouveau', 'Nouveau (sans prix)', 'Vendu', 'Sans bannière'];
 const MEUBLES = [{ label: '🛋️ Ajouter des meubles', valeur: 'Ajouter des meubles' }, { label: '📷 Laisser tel quel', valeur: 'Laisser tel quel' }];
-const FORMAT_PHOTO = [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🖼️ Laisser tel quel', valeur: 'Laisser tel quel' }];
-const SOURCE_VIDEO = [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }];
+const FORMAT_PHOTO = [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🖼️ Photo génération', valeur: 'Laisser tel quel' }];
+const SOURCE_VIDEO = [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Vidéo génération', valeur: 'Photo' }];
 const DUREES = ['15', '30', '45', '60', '90'].map(v => ({ label: '⏱️ ' + v + ' s', valeur: v }));
 const MUSIQUES = [{ label: '🎵 Dynamique', valeur: 'dynamic' }, { label: '🌿 Calme', valeur: 'calm' }, { label: '💎 Luxe', valeur: 'luxury' }, { label: '💼 Professionnel', valeur: 'professional' },
     { label: '😊 Joyeux', valeur: 'happy' }, { label: '✨ Inspirant', valeur: 'inspiring' }, { label: '🤖 Au choix de l\'IA', valeur: 'auto' }, { label: '🔇 Sans musique', valeur: 'none' }];
