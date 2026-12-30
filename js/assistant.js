@@ -321,6 +321,12 @@ export function initAssistant(p) {
         if (change) { a.piece = conv.piece; return lancer(reponse); }
 
         if (conv.fichierAttendu) {
+            // L'IA ne reprend pas toujours la description dictée (ex. « villa à Tournai, PEB B, 598 000 € ») : la phrase dite en tient lieu.
+            // Pas pour « oui », « envoie »… (moins de 4 mots ou commande d'envoi) ; si une description existait déjà, la phrase la complète.
+            if (!nouvelle.description && commande !== 'envoyer' && String(entendu).trim().split(/\s+/).length >= 4 && !/^\W*(oui|ok|d'accord|envoie|vas-y|c'est bon)\b/i.test(entendu)) {
+                const dite = String(entendu).trim().replace(/^(et alors|alors|euh|bon|donc)\W+/i, '');
+                a.demande.description = phrase((a.demande.description ? a.demande.description + ' ' : '') + dite, 5000);
+            }
             p.remplirSaisie(a.demande.description || '');
             if (commande === 'envoyer' && conv.piece) return envoyerFichier();
             return demanderFichier();
