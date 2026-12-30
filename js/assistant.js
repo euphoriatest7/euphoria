@@ -44,7 +44,7 @@ const ETAPES = {
 };
 /** Étapes où il faut un fichier : ce qu'on demande avec. */
 const DESCRIPTIONS = {
-    presentation_photos: 'Décrivez le bien : le type, la commune, la surface, les chambres, le PEB, le prix… Je n\'utilise que ce que vous dites.',
+    presentation_photos: 'Décrivez le bien : le type, la commune, la surface, les chambres, le PEB, le prix…',
     sondage_photo: 'Quel est le prix du bien ? Vous pouvez ajouter la commune et la surface.',
     avis_photo: 'Donnez-moi le nom des clients et leur commune.',
     video_lien: 'Avez-vous des instructions pour le montage ? Sinon, dites « envoie ».',
@@ -270,6 +270,14 @@ export function initAssistant(p) {
         let reponse = phrase(rep.reponse, 500) || 'D\'accord.';
         let commande = un(COMMANDES, rep.commande);
         const nouvelle = assainir(rep.demande, p.evenements().map(e => e.cle));
+        // Étape avec fichier (photos du bien…) : l'IA ne reprend pas toujours la description dictée
+        // (« Villa PEB B, à Tournai, 598 000 €, Century 21 ») → la phrase dite en tient lieu, quel que soit le chemin suivi ensuite.
+        // Pas pour « oui », « envoie »… (moins de 4 mots, ou phrase qui commence par un mot d'envoi). Une description déjà là est complétée.
+        if (conv.fichierAttendu && !nouvelle.description && String(entendu).trim().split(/\s+/).length >= 4
+            && !/^\W*(oui|ok|d'accord|envoie|envoyer|vas-y|c'est bon|non)\b/i.test(entendu)) {
+            const dite = String(entendu).trim().replace(/^(et alors|alors|euh|bon|donc)\W+/i, '');
+            nouvelle.description = phrase((a.demande.description ? a.demande.description + ' ' : '') + dite, 5000);
+        }
 
         // Les mots prononcés passent avant le type renvoyé par l'IA (un événement reste un événement : « une vidéo pour Noël »).
         const s = simplifier(entendu), enCours = conv.etat ? conv.parcours : null;
@@ -314,19 +322,14 @@ export function initAssistant(p) {
         }
 
         // Un parcours est en cours : l'agence change d'avis sur un point déjà réglé → on repart avec la demande corrigée.
+        // Une réponse déjà donnée ne change que si l'agence le dit vraiment (l'IA peut deviner une bannière d'après un prix dicté).
         const change = (nouvelle.type && nouvelle.type !== conv.parcours)
-            || Object.entries(a.passes).some(([etape, valeur]) => { const v = nouvelle[ETAPES[etape].info]; return v !== null && v !== valeur; })
+            || Object.entries(a.passes).some(([etape, valeur]) => { const v = nouvelle[ETAPES[etape].info]; return v !== null && v !== valeur && reponseDite(etape, entendu) === v; })
             || (conv.parcours === 'evenement' && ((nouvelle.evenement && nouvelle.evenement !== conv.donnees.evenement) || (nouvelle.format && nouvelle.format !== conv.donnees.format)));
         a.demande = completer({ ...a.demande, type: a.demande.type || conv.parcours }, nouvelle);
         if (change) { a.piece = conv.piece; return lancer(reponse); }
 
         if (conv.fichierAttendu) {
-            // L'IA ne reprend pas toujours la description dictée (ex. « villa à Tournai, PEB B, 598 000 € ») : la phrase dite en tient lieu.
-            // Pas pour « oui », « envoie »… (moins de 4 mots ou commande d'envoi) ; si une description existait déjà, la phrase la complète.
-            if (!nouvelle.description && commande !== 'envoyer' && String(entendu).trim().split(/\s+/).length >= 4 && !/^\W*(oui|ok|d'accord|envoie|vas-y|c'est bon)\b/i.test(entendu)) {
-                const dite = String(entendu).trim().replace(/^(et alors|alors|euh|bon|donc)\W+/i, '');
-                a.demande.description = phrase((a.demande.description ? a.demande.description + ' ' : '') + dite, 5000);
-            }
             p.remplirSaisie(a.demande.description || '');
             if (commande === 'envoyer' && conv.piece) return envoyerFichier();
             return demanderFichier();
@@ -462,7 +465,8 @@ export function initAssistant(p) {
         return repondre('J\'ai noté : « ' + d + ' ». Je l\'envoie ? Dites oui, ou corrigez-moi.');
     }
     function envoyerFichier() {
-        const texte = $('conv-input').value;
+        // Le champ peut être resté vide (désactivé pendant la réponse) : la description retenue par l'assistant sert alors de texte.
+        const texte = $('conv-input').value.trim() || a.demande.description || '';
         p.viderSaisie();
         return p.envoyer(texte);
     }

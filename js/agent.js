@@ -580,7 +580,7 @@ async function envoyer(texte, affiche) {
     if (conv.fichierAttendu === 'images' && conv.piece && texte !== 'Recommencer') {
         const n = (conv.piece.photos || []).length;
         if (n < PHOTOS_MIN) { bulle('agent', 'Il faut au moins ' + PHOTOS_MIN + ' photos du bien (' + n + ' pour l\'instant) : ajoutez-en avec le bouton 📎.'); return; }
-        if (texte.length < 10) { bulle('agent', 'Décrivez le bien dans le message (type, commune, surface, chambres, PEB, prix…) : l\'IA n\'utilise que ce que vous écrivez.'); return; }
+        if (texte.length < 10) { bulle('agent', 'Décrivez le bien dans le message : type, commune, surface, chambres, PEB, prix…'); return; }
     }
     if (!texte && !conv.piece) return;
     if (texte === 'Recommencer') return reinitialiserConv();
