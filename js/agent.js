@@ -557,7 +557,7 @@ function demandeRecue(rep, texte) {
             if (h) majStatutHistorique('rejete');
         } else {
             statutApercu(decision === 'modification' ? 'Modification demandée' : decision === 'programmation' ? 'Programmation en cours' : 'Publication en cours', 'ok');
-            bulle('agent', (decision === 'modification' ? '🔄 C\'est noté, je retravaille la publication.' : (rep.messages || []).filter(Boolean)[0] || '🚀 C\'est parti !')
+            bulle('agent', (decision === 'modification' ? '🔄 C\'est noté, je retravaille la publication.\n⏳ Une modification peut prendre de quelques secondes à quelques minutes.' : (rep.messages || []).filter(Boolean)[0] || '🚀 C\'est parti !')
                 + '\n\n📥 Vous pouvez fermer cette page : le résultat s\'affichera dans l\'historique' + (decision === 'modification' ? ' (« Brouillons ») dès que la nouvelle version sera prête.' : '.'));
             if (h) sauverHistorique({ ...h, statut: 'attente', enCours: decision, message: '', reseaux: [...(cibles || [])], programme: decision === 'programmation' ? conv.donnees.programmeLe : '', maj: new Date().toISOString() });
         }
