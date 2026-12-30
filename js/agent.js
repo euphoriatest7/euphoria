@@ -185,6 +185,25 @@ const conv = { session: null, etat: null, donnees: {}, occupe: false, type: null
 function nouvelleSession() {
     return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
+/* Conversation collée en bas : à chaque message, et aussi quand les boutons apparaissent sous la conversation
+   (elle rétrécit d'un coup), quand une image finit de charger ou quand un message d'attente change.
+   Si l'agence remonte lire les anciens messages, on la laisse tranquille jusqu'au prochain message. */
+let colleEnBas = true;
+function basConv() {
+    const c = $('conv');
+    c.scrollTop = c.scrollHeight;
+    colleEnBas = true;
+}
+function suivreBasConv() {
+    const c = $('conv');
+    if (!c || suivreBasConv.fait) return;
+    suivreBasConv.fait = true;
+    c.addEventListener('scroll', () => { colleEnBas = c.scrollHeight - c.scrollTop - c.clientHeight < 60; }, { passive: true });
+    const garder = () => { if (colleEnBas) c.scrollTop = c.scrollHeight; };
+    if (window.ResizeObserver) new ResizeObserver(garder).observe(c);
+    new MutationObserver(garder).observe(c, { childList: true, subtree: true, characterData: true });
+    c.addEventListener('load', garder, true);   // images de l'aperçu : leur hauteur arrive après coup
+}
 /* Bulle Euphoria : ouverture, réduction, messages non lus */
 let nonLus = 0;
 function ouvrirChat() {
@@ -192,7 +211,7 @@ function ouvrirChat() {
     $('chat-launcher').setAttribute('aria-expanded', 'true');
     nonLus = 0;
     $('chat-badge').hidden = true;
-    $('conv').scrollTop = $('conv').scrollHeight;
+    basConv();
     if (!$('conv-input').disabled) $('conv-input').focus({ preventScroll: true });
 }
 /** Montre le bloc « Comptes connectés » : il est derrière la conversation quand elle est agrandie. */
@@ -207,7 +226,7 @@ function agrandirChat(grand) {
     b.title = grand ? 'Rétrécir' : 'Agrandir';
     b.setAttribute('aria-label', b.title + ' la conversation');
     ajusterSaisie();
-    $('conv').scrollTop = $('conv').scrollHeight;
+    basConv();
 }
 function reduireChat() {
     agrandirChat(false);
@@ -256,7 +275,7 @@ function bulle(qui, texte, extra) {
     li.textContent = texte;
     if (qui === 'agent') bulle.dernier = texte;
     $('conv').appendChild(li);
-    $('conv').scrollTop = $('conv').scrollHeight;
+    basConv();
     return li;
 }
 function saisie(active, aide) {
@@ -302,6 +321,7 @@ function afficherChoix(liste) {
         b.addEventListener('click', () => c.action ? c.action() : c.remplir ? remplirSaisie(c.remplir) : envoyer(valeur, label));
         box.appendChild(b);
     });
+    if (liste && liste.length) basConv();   // nouveaux boutons : on montre le bas de la conversation (dernier message + boutons)
 }
 
 async function repondreSimulation(texte, fichier) {
@@ -1118,7 +1138,7 @@ function bulleApercu(a) {
     voir.textContent = 'Voir l\'aperçu complet';
     voir.addEventListener('click', () => { agrandirChat(false); $('apercu-panel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     li.appendChild(voir);
-    $('conv').scrollTop = $('conv').scrollHeight;
+    basConv();
 }
 
 /** Coche ou décoche un réseau (depuis la page ou depuis la bulle). */
@@ -1484,7 +1504,7 @@ function majValidation() {
             lien.addEventListener('click', () => montrerReseaux());
             cc.appendChild(lien);
         }
-        $('conv').scrollTop = $('conv').scrollHeight;
+        basConv();
     }
     $('btn-valider').disabled = !choisis.length;
     $('btn-programmer').disabled = !choisis.length;
@@ -2714,6 +2734,7 @@ async function init() {
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('conv-form').requestSubmit(); }
         });
         $('conv-input').addEventListener('input', ajusterSaisie);
+        suivreBasConv();
         $('btn-clear').addEventListener('click', () => { $('journal').innerHTML = ''; });
         if (agent.assistantVocal && !session.vue) demarrerAssistant();
         document.body.classList.remove('loading');
