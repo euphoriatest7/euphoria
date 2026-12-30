@@ -160,7 +160,7 @@ export const AGENTS = {
             // 2a) durée du montage puis la vidéo, ou 2b) avant / après ? puis la photo, 3) aperçu.
             'Vidéo': {
                 messages: ['Que voulez-vous faire ?'],
-                choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Vidéo génération', valeur: 'Photo' }],
+                choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }],
                 etat: 'video_source'
             },
             video_source: texte => texte === 'Raccourcir'
@@ -173,11 +173,11 @@ export const AGENTS = {
                 : texte === 'Photo'
                     ? {
                         messages: ['Voulez-vous un effet avant / après ?'],
-                        choix: [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🎞️ Sans avant / après', valeur: 'Sans' }],
+                        choix: [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🎞️ Vidéo génération', valeur: 'Sans' }],
                         etat: 'video_effet',
                         donnees: { source: 'photo' }
                     }
-                    : { messages: ['Choisissez une des deux options.'], choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Vidéo génération', valeur: 'Photo' }], etat: 'video_source' },
+                    : { messages: ['Choisissez une des deux options.'], choix: [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }], etat: 'video_source' },
             video_duree: texte => ['15', '30', '60'].includes(texte)
                 ? {
                     messages: ['⏱️ Montage de ' + texte + ' secondes.\n\n🎬 Envoyez votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message (texte à afficher, ambiance de la musique…).'],
@@ -214,7 +214,7 @@ export const AGENTS = {
                     etat: 'video_fichier',
                     donnees: { avantApres: texte === 'Avant / Après' }
                 }
-                : { messages: ['Choisissez une des deux options.'], choix: [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🎞️ Sans avant / après', valeur: 'Sans' }], etat: 'video_effet' },
+                : { messages: ['Choisissez une des deux options.'], choix: [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🎞️ Vidéo génération', valeur: 'Sans' }], etat: 'video_effet' },
             video_fichier: (texte, d, fichier) => {
                 const depuisVideo = d.source === 'video';
                 if (!fichier) return { messages: [depuisVideo ? 'Il me faut votre vidéo : cliquez sur 📎 pour l\'ajouter.' : 'Il me faut une photo : cliquez sur 📎 pour l\'ajouter.'], fichier: depuisVideo ? 'video' : 'image', saisie: 'Description (facultatif)', etat: 'video_fichier' };

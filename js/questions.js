@@ -17,14 +17,14 @@ const LIBRE = 'Ou écrivez votre propre réponse…';
 const BANNIERES = ['Nouveau', 'Nouveau (sans prix)', 'Vendu', 'Sans bannière'];
 const MEUBLES = [{ label: '🛋️ Ajouter des meubles', valeur: 'Ajouter des meubles' }, { label: '📷 Laisser tel quel', valeur: 'Laisser tel quel' }];
 const FORMAT_PHOTO = [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🖼️ Photo génération', valeur: 'Laisser tel quel' }];
-const SOURCE_VIDEO = [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Vidéo génération', valeur: 'Photo' }];
+const SOURCE_VIDEO = [{ label: '✂️ Raccourcir une vidéo', valeur: 'Raccourcir' }, { label: '🖼️ Créer une vidéo depuis une photo', valeur: 'Photo' }];
 const DUREES = ['15', '30', '45', '60', '90'].map(v => ({ label: '⏱️ ' + v + ' s', valeur: v }));
 const MUSIQUES = [{ label: '🎵 Dynamique', valeur: 'dynamic' }, { label: '🌿 Calme', valeur: 'calm' }, { label: '💎 Luxe', valeur: 'luxury' }, { label: '💼 Professionnel', valeur: 'professional' },
     { label: '😊 Joyeux', valeur: 'happy' }, { label: '✨ Inspirant', valeur: 'inspiring' }, { label: '🤖 Au choix de l\'IA', valeur: 'auto' }, { label: '🔇 Sans musique', valeur: 'none' }];
 const NOMS_MUSIQUE = { dynamic: 'dynamique', calm: 'calme', luxury: 'luxe', professional: 'professionnelle', happy: 'joyeuse', inspiring: 'inspirante', auto: 'choisie par l\'IA', none: 'sans musique' };
 const TYPES_AVIS = [{ label: '📸 Story photo', valeur: 'Photo' }, { label: '🎬 Vidéo avis', valeur: 'Video' }];
 const DUREES_AVIS = [{ label: '🎞️ Vidéo complète', valeur: '0' }, { label: '⏱️ 30 s', valeur: '30' }, { label: '⏱️ 45 s', valeur: '45' }, { label: '⏱️ 60 s', valeur: '60' }];
-const EFFETS = [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🎞️ Sans avant / après', valeur: 'Sans' }];
+const EFFETS = [{ label: '↔️ Avant / Après', valeur: 'Avant / Après' }, { label: '🎞️ Vidéo génération', valeur: 'Sans' }];
 const PRECISIONS = [
     { label: '👍 Non, c\'est parfait', valeur: 'Non merci' },
     { label: '💛 Ton chaleureux', remplir: 'Utilise un ton chaleureux et familial.' },

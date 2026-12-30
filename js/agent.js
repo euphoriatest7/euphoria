@@ -297,6 +297,7 @@ function afficherChoix(liste) {
         b.type = 'button';
         b.className = 'chip';
         b.textContent = label;
+        b.dataset.valeur = valeur;
         // « remplir » : le bouton préremplit la zone de texte (exemple de description) au lieu d'envoyer.
         b.addEventListener('click', () => c.action ? c.action() : c.remplir ? remplirSaisie(c.remplir) : envoyer(valeur, label));
         box.appendChild(b);
@@ -607,6 +608,11 @@ async function envoyer(texte, affiche) {
     if (assistant) assistant.noter(conv.etat, texte);
     const demandee = conv.session;
     let suite = null;            // réponse reçue : l'assistant pourra enchaîner
+    // Réponse envoyée sans libellé (assistant vocal : « Laisser tel quel », « Photo »…) : on affiche celui du bouton correspondant.
+    if (affiche === undefined || affiche === '') {
+        const bouton = [...$('conv-choix').querySelectorAll('.chip')].find(b => b.dataset.valeur === texte);
+        if (bouton) affiche = bouton.textContent;
+    }
     afficherChoix([]);
     saisie(false);
     const fichier = conv.piece;
