@@ -151,7 +151,7 @@ function question(etat, d) {
         case 'video_duree':
             return { messages: ['Quelle durée voulez-vous ?'], choix: DUREES, saisie: 'Ou une autre durée (10 à 90 s)…', etat };
         case 'video_musique':
-            return { messages: ['⏱️ Reel de ' + d.duree + ' secondes.', '🎵 Quelle musique de fond ? (elle reste toujours sous la voix)'], choix: MUSIQUES, saisie: LIBRE, etat };
+            return { messages: ['⏱️ Reel de ' + d.duree + ' secondes.', '🎵 Quelle musique de fond ?'], choix: MUSIQUES, saisie: LIBRE, etat };
         case 'video_lien':
             return {
                 messages: ['🎵 Musique : ' + (NOMS_MUSIQUE[d.musiqueChoisie] || 'choisie par l\'IA') + '.\n\n🎬 Envoyez votre vidéo avec le bouton 📎 (MP4, MOV ou WebM, 500 Mo maximum).\n\n✍️ Ajoutez vos instructions dans le même message si vous voulez (texte à afficher en titre, passages à garder…). Le « Bonjour » du début est toujours gardé.'],
