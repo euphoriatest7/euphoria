@@ -415,6 +415,21 @@ function traiterReponse(rep, texte) {
    on peut la relancer après avoir fermé la page, et dès qu'elle est « En attente » (si elle plante ou traîne). */
 const derniersEnvois = new Map();
 const ENVOIS_DUREE = 2 * 864e5;
+const RELANCE_DELAI = 3 * 60000;                 // durée de la barre de chargement sur « Relancer » (une création prend souvent quelques minutes)
+/** Barre de chargement sur un bouton « Relancer » : se remplit pendant RELANCE_DELAI depuis l'envoi. Le bouton reste cliquable. */
+function barreRelance(btn, h) {
+    if (!btn) return;
+    btn.classList.remove('relance-charge', 'relance-prete');
+    if (!h || h.statut !== 'attente') return;
+    const ecoule = Date.now() - new Date(h.cree || h.maj).getTime();
+    if (ecoule >= RELANCE_DELAI) { btn.classList.add('relance-prete'); return; }
+    btn.style.setProperty('--relance-duree', RELANCE_DELAI + 'ms');
+    btn.style.setProperty('--relance-ecoule', -ecoule + 'ms');
+    void btn.offsetWidth;                        // relance l'animation si le bouton est réutilisé
+    btn.classList.add('relance-charge');
+    btn.title = 'Une création prend souvent quelques minutes : la barre indique le temps habituel. Vous pouvez relancer avant si besoin.';
+    btn.addEventListener('animationend', () => { btn.classList.remove('relance-charge'); btn.classList.add('relance-prete'); }, { once: true });
+}
 const RELANCEES = 'euphoria-relancees';          // anciennes demandes remplacées par une relance (au cas où elles aboutiraient quand même)
 let baseEnvois = null;
 function ouvrirEnvois() {
@@ -581,6 +596,7 @@ function demandeRecue(rep, texte) {
         ...(!decision && derniersEnvois.has(cleDemande) && !dejaRelancee(cleDemande) ? [{ label: '🔁 Relancer la demande', action: () => relancerEnvoi(cleDemande) }] : []),
         { label: '➕ Nouvelle publication', valeur: 'Recommencer' }
     ]);
+    if (!decision) barreRelance([...$('conv-choix').children].find(b => b.textContent.startsWith('🔁')), historique.find(x => x.cle === cleDemande));
     return message;
 }
 
@@ -1851,6 +1867,7 @@ function ouvrirPublication(h) {
     const garde = derniersEnvois.has(h.cle);
     const relancable = garde && (h.statut === 'erreur' || (h.statut === 'attente' && !h.enCours));
     $('pub-relancer').hidden = !relancable || dejaRelancee(h.cle);
+    barreRelance($('pub-relancer'), $('pub-relancer').hidden ? null : h);
     $('pub-relancer').title = h.statut === 'attente' ? 'Renvoyer la même demande (photos comprises) si elle a planté ou prend trop de temps' : 'Renvoyer la même demande, sans refaire les étapes';
     // Contacter : après une relance qui échoue aussi, ou une décision (publier, programmer, modifier) bloquée depuis plus de 10 min.
     $('pub-contacter').hidden = !((relancable && dejaRelancee(h.cle) && (h.statut === 'erreur' || longue)) || (h.enCours && longue));
